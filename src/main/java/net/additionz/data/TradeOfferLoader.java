@@ -16,16 +16,12 @@ import net.minecraft.util.Identifier;
 import net.minecraft.village.TradeOffer;
 import net.minecraft.village.TradedItem;
 import net.minecraft.village.VillagerProfession;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.*;
 
 public class TradeOfferLoader implements SimpleSynchronousResourceReloadListener {
-
-    private static final Logger LOGGER = LogManager.getLogger("AdditionZ");
 
     @Override
     public Identifier getFabricId() {
@@ -41,7 +37,7 @@ public class TradeOfferLoader implements SimpleSynchronousResourceReloadListener
                 JsonObject root = JsonParser.parseReader(new InputStreamReader(stream)).getAsJsonObject();
                 parseFile(id.toString(), root);
             } catch (Exception e) {
-                LOGGER.error("Error loading villager trade file {}: {}", id, e.toString());
+                AdditionMain.LOGGER.error("Error loading villager trade file {}: {}", id, e.toString());
             }
         });
     }
@@ -52,13 +48,13 @@ public class TradeOfferLoader implements SimpleSynchronousResourceReloadListener
 
             Optional<VillagerProfession> professionOpt = resolveProfession(professionKey);
             if (professionOpt.isEmpty()) {
-                LOGGER.warn("{} – unknown profession '{}', skipping.", fileId, professionKey);
+                AdditionMain.LOGGER.warn("{} – unknown profession '{}', skipping.", fileId, professionKey);
                 continue;
             }
             VillagerProfession profession = professionOpt.get();
 
             if (!professionEntry.getValue().isJsonObject()) {
-                LOGGER.warn("{} – value for profession '{}' must be a JSON object.", fileId, professionKey);
+                AdditionMain.LOGGER.warn("{} – value for profession '{}' must be a JSON object.", fileId, professionKey);
                 continue;
             }
 
@@ -68,12 +64,12 @@ public class TradeOfferLoader implements SimpleSynchronousResourceReloadListener
                 try {
                     level = Integer.parseInt(levelEntry.getKey());
                 } catch (NumberFormatException e) {
-                    LOGGER.warn("{} – invalid level key '{}' for profession '{}'.", fileId, levelEntry.getKey(), professionKey);
+                    AdditionMain.LOGGER.warn("{} – invalid level key '{}' for profession '{}'.", fileId, levelEntry.getKey(), professionKey);
                     continue;
                 }
 
                 if (!levelEntry.getValue().isJsonArray()) {
-                    LOGGER.warn("{} – trades for {}/{} must be a JSON array.", fileId, professionKey, level);
+                    AdditionMain.LOGGER.warn("{} – trades for {}/{} must be a JSON array.", fileId, professionKey, level);
                     continue;
                 }
 
@@ -98,13 +94,13 @@ public class TradeOfferLoader implements SimpleSynchronousResourceReloadListener
             int playerExperience = obj.has("playerExperience") ? obj.get("playerExperience").getAsInt() : 0;
 
             if (!type.equals("buy") && !type.equals("sell")) {
-                LOGGER.warn("[Addition] {} – unknown trade type '{}' for {}/{}, skipping.", fileId, type, professionKey, level);
+                AdditionMain.LOGGER.warn("{} – unknown trade type '{}' for {}/{}, skipping.", fileId, type, professionKey, level);
                 return;
             }
 
             Item item = Registries.ITEM.get(Identifier.of(itemId));
             if (item == Items.AIR) {
-                LOGGER.warn("[Addition] {} – unknown item '{}' for {}/{}, skipping.", fileId, itemId, professionKey, level);
+                AdditionMain.LOGGER.warn("{} – unknown item '{}' for {}/{}, skipping.", fileId, itemId, professionKey, level);
                 return;
             }
 
@@ -112,7 +108,7 @@ public class TradeOfferLoader implements SimpleSynchronousResourceReloadListener
             AdditionMain.TRADE_MAP.computeIfAbsent(profession, p -> new HashMap<>()).computeIfAbsent(level, l -> new ArrayList<>()).add(data);
 
         } catch (IllegalArgumentException e) {
-            LOGGER.warn("[Addition] {} – malformed trade entry for {}/{}: {}", fileId, professionKey, level, e.getMessage());
+            AdditionMain.LOGGER.warn("{} – malformed trade entry for {}/{}: {}", fileId, professionKey, level, e.getMessage());
         }
     }
 
