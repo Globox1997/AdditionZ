@@ -98,6 +98,8 @@ public class AdditionConfig implements ConfigData {
     @ConfigEntry.Gui.RequiresRestart
     public boolean trinket_slot_arrangement = false;
     public boolean remove_vanilla_villager_trades = false;
+    @Comment("Vanilla = 5 trades")
+    public int wandering_trader_trade_count = 5;
 
     @Comment("Mobs like animals get spawned with a higher chance in a group")
     public boolean passive_entity_group_spawn = true;

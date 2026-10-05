@@ -50,6 +50,7 @@
     "TridentItemMixin",
     "VillagerBreedTaskMixin",
     "VillagerEntityMixin",
+    "WanderingTraderEntityMixin",
     "WaterCreatureEntityMixin",
     "accessor.MobEntityAccess",
     "accessor.SlotAccess",

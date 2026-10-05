@@ -1,6 +1,6 @@
 ### Added:
-- 
+- Wandering trader trade count option
 ### Fixed:
 - 
 ### Changed:
-- Changed baby grow settings to immature animal phase
+- 
