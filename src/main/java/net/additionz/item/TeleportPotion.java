@@ -35,16 +35,15 @@ public class TeleportPotion extends Item {
                 serverPlayerEntity.teleport(serverPlayerEntity.getServer().getWorld(optional.get().dimension()), optional.get().pos().getX() + 0.5D, optional.get().pos().getY(),
                         optional.get().pos().getZ() + 0.5D, user.getYaw(), user.getPitch());
             }
-            stack.decrement(1);
+            stack.decrementUnlessCreative(1, serverPlayerEntity);
 
-            if (stack.isEmpty()) {
-                return new ItemStack(Items.GLASS_BOTTLE);
-            }
-            if (serverPlayerEntity.isCreative()) {
+            if (!serverPlayerEntity.isCreative()) {
+                if (stack.isEmpty()) {
+                    return new ItemStack(Items.GLASS_BOTTLE);
+                }
                 ItemStack itemStack = new ItemStack(Items.GLASS_BOTTLE);
-                PlayerEntity playerEntity = (PlayerEntity) user;
-                if (!playerEntity.getInventory().insertStack(itemStack)) {
-                    playerEntity.dropItem(itemStack, false);
+                if (!serverPlayerEntity.getInventory().insertStack(itemStack)) {
+                    serverPlayerEntity.dropItem(itemStack, false);
                 }
             }
         }
