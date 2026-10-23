@@ -28,8 +28,7 @@ public abstract class GuardianEntityMixin extends HostileEntity {
                 || ((LivingEntity) source.getSource()).getEquippedStack(EquipmentSlot.CHEST).isOf(Items.CHAINMAIL_CHESTPLATE)
                 || ((LivingEntity) source.getSource()).getEquippedStack(EquipmentSlot.LEGS).isOf(Items.CHAINMAIL_LEGGINGS)
                 || ((LivingEntity) source.getSource()).getEquippedStack(EquipmentSlot.FEET).isOf(Items.CHAINMAIL_BOOTS))) {
-            super.damage(source, amount);
-            info.setReturnValue(false);
+            info.setReturnValue(super.damage(source, amount));
         }
     }
 }
