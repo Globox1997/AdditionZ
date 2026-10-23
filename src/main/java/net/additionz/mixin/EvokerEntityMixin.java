@@ -15,6 +15,7 @@ import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.mob.EvokerEntity;
 import net.minecraft.entity.mob.SpellcastingIllagerEntity;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.registry.tag.DamageTypeTags;
 import net.minecraft.world.World;
 
 @Mixin(EvokerEntity.class)
@@ -45,7 +46,7 @@ public abstract class EvokerEntityMixin extends SpellcastingIllagerEntity {
     }
 
     private boolean tryUseTotem(DamageSource source) {
-        if (source.equals(this.getDamageSources().outOfWorld())) {
+        if (source.isIn(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             return false;
         }
         if (!this.usedTotem && AdditionMain.CONFIG.evoker_use_totem_chance > 0.001F && this.getWorld().getRandom().nextFloat() <= AdditionMain.CONFIG.evoker_use_totem_chance) {
