@@ -4,18 +4,26 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.JsonOps;
 import net.additionz.AdditionMain;
 import net.additionz.access.TradeOfferAccess;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
+import net.minecraft.component.ComponentChanges;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.predicate.ComponentPredicate;
 import net.minecraft.registry.Registries;
+import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.Util;
+import net.minecraft.util.math.random.Random;
 import net.minecraft.village.TradeOffer;
 import net.minecraft.village.TradedItem;
 import net.minecraft.village.VillagerProfession;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -68,21 +76,35 @@ public class TradeOfferLoader implements SimpleSynchronousResourceReloadListener
                     continue;
                 }
 
-                if (!levelEntry.getValue().isJsonArray()) {
-                    AdditionMain.LOGGER.warn("{} – trades for {}/{} must be a JSON array.", fileId, professionKey, level);
+                JsonArray tradesArray;
+                int count = -1;
+                if (levelEntry.getValue().isJsonArray()) {
+                    tradesArray = levelEntry.getValue().getAsJsonArray();
+                } else if (levelEntry.getValue().isJsonObject() && levelEntry.getValue().getAsJsonObject().has("trades")
+                        && levelEntry.getValue().getAsJsonObject().get("trades").isJsonArray()) {
+                    JsonObject levelObject = levelEntry.getValue().getAsJsonObject();
+                    tradesArray = levelObject.getAsJsonArray("trades");
+                    if (levelObject.has("count")) {
+                        count = levelObject.get("count").getAsInt();
+                    }
+                } else {
+                    AdditionMain.LOGGER.warn("{} – trades for {}/{} must be a JSON array or an object with a \"trades\" array.", fileId, professionKey, level);
                     continue;
                 }
 
-                JsonArray tradesArray = levelEntry.getValue().getAsJsonArray();
+                LevelTrades levelTrades = AdditionMain.TRADE_MAP.computeIfAbsent(profession, p -> new HashMap<>()).computeIfAbsent(level, l -> new LevelTrades());
+                if (count >= 0) {
+                    levelTrades.count = count;
+                }
                 for (JsonElement tradeElement : tradesArray) {
                     if (!tradeElement.isJsonObject()) continue;
-                    parseTrade(fileId, professionKey, profession, level, tradeElement.getAsJsonObject());
+                    parseTrade(fileId, professionKey, levelTrades, level, tradeElement.getAsJsonObject());
                 }
             }
         }
     }
 
-    private void parseTrade(String fileId, String professionKey, VillagerProfession profession, int level, JsonObject obj) {
+    private void parseTrade(String fileId, String professionKey, LevelTrades levelTrades, int level, JsonObject obj) {
         try {
             String type = requireString(obj, "type");
             String itemId = requireString(obj, "item");
@@ -92,44 +114,63 @@ public class TradeOfferLoader implements SimpleSynchronousResourceReloadListener
             float priceMultiplier = obj.has("priceMultiplier") ? obj.get("priceMultiplier").getAsFloat() : 0.05f;
             int experience = obj.has("experience") ? obj.get("experience").getAsInt() : 1;
             int playerExperience = obj.has("playerExperience") ? obj.get("playerExperience").getAsInt() : 0;
+            JsonObject components = null;
+            if (obj.has("components")) {
+                if (!obj.get("components").isJsonObject()) {
+                    AdditionMain.LOGGER.warn("{} – components for {}/{} must be a JSON object, skipping.", fileId, professionKey, level);
+                    return;
+                }
+                components = obj.getAsJsonObject("components");
+            }
 
             if (!type.equals("buy") && !type.equals("sell")) {
                 AdditionMain.LOGGER.warn("{} – unknown trade type '{}' for {}/{}, skipping.", fileId, type, professionKey, level);
                 return;
             }
 
-            Item item = Registries.ITEM.get(Identifier.of(itemId));
+            Identifier itemIdentifier = Identifier.tryParse(itemId);
+            Item item = itemIdentifier != null ? Registries.ITEM.get(itemIdentifier) : Items.AIR;
             if (item == Items.AIR) {
                 AdditionMain.LOGGER.warn("{} – unknown item '{}' for {}/{}, skipping.", fileId, itemId, professionKey, level);
                 return;
             }
 
-            TradeOfferData data = new TradeOfferData(type, item, count, price, maxUses, priceMultiplier, experience, playerExperience);
-            AdditionMain.TRADE_MAP.computeIfAbsent(profession, p -> new HashMap<>()).computeIfAbsent(level, l -> new ArrayList<>()).add(data);
+            levelTrades.trades.add(new TradeOfferData(type, item, count, price, maxUses, priceMultiplier, experience, playerExperience, components));
 
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | IllegalStateException e) {
             AdditionMain.LOGGER.warn("{} – malformed trade entry for {}/{}: {}", fileId, professionKey, level, e.getMessage());
         }
     }
 
-    public static List<TradeOffer> getTradesForProfession(VillagerProfession profession, int level) {
-        Map<Integer, List<TradeOfferData>> levelMap = AdditionMain.TRADE_MAP.get(profession);
+    public static List<TradeOffer> getTradesForProfession(VillagerProfession profession, int level, RegistryWrapper.WrapperLookup registries, Random random) {
+        Map<Integer, LevelTrades> levelMap = AdditionMain.TRADE_MAP.get(profession);
         if (levelMap == null) {
             return Collections.emptyList();
         }
-        List<TradeOfferData> dataList = levelMap.get(level);
-        if (dataList == null) {
+        LevelTrades levelTrades = levelMap.get(level);
+        if (levelTrades == null || levelTrades.trades.isEmpty()) {
             return Collections.emptyList();
+        }
+        List<TradeOfferData> dataList = levelTrades.trades;
+        if (levelTrades.count >= 0 && levelTrades.count < dataList.size()) {
+            dataList = Util.copyShuffled(dataList.stream(), random).subList(0, levelTrades.count);
         }
         List<TradeOffer> offers = new ArrayList<>();
         for (TradeOfferData tradeOfferData : dataList) {
-            offers.add(tradeOfferData.toTradeOffer());
+            TradeOffer tradeOffer = tradeOfferData.toTradeOffer(registries);
+            if (tradeOffer != null) {
+                offers.add(tradeOffer);
+            }
         }
         return offers;
     }
 
     private static Optional<VillagerProfession> resolveProfession(String name) {
-        return Registries.VILLAGER_PROFESSION.getOrEmpty(Identifier.of("minecraft", name));
+        Identifier identifier = Identifier.tryParse(name);
+        if (identifier == null) {
+            return Optional.empty();
+        }
+        return Registries.VILLAGER_PROFESSION.getOrEmpty(identifier);
     }
 
     private static String requireString(JsonObject obj, String key) {
@@ -146,6 +187,12 @@ public class TradeOfferLoader implements SimpleSynchronousResourceReloadListener
         return obj.get(key).getAsInt();
     }
 
+    public static class LevelTrades {
+
+        public final List<TradeOfferData> trades = new ArrayList<>();
+        public int count = -1;
+    }
+
     public static class TradeOfferData {
 
         public final String type;
@@ -156,8 +203,10 @@ public class TradeOfferLoader implements SimpleSynchronousResourceReloadListener
         public final float priceMultiplier;
         public final int experience;
         public final int playerExperience;
+        @Nullable
+        public final JsonObject components;
 
-        public TradeOfferData(String type, Item item, int count, int price, int maxUses, float priceMultiplier, int experience, int playerExperience) {
+        public TradeOfferData(String type, Item item, int count, int price, int maxUses, float priceMultiplier, int experience, int playerExperience, @Nullable JsonObject components) {
             this.type = type;
             this.item = item;
             this.count = count;
@@ -166,22 +215,35 @@ public class TradeOfferLoader implements SimpleSynchronousResourceReloadListener
             this.priceMultiplier = priceMultiplier;
             this.experience = experience;
             this.playerExperience = playerExperience;
+            this.components = components;
         }
 
-        public TradeOffer toTradeOffer() {
+        @Nullable
+        public TradeOffer toTradeOffer(RegistryWrapper.WrapperLookup registries) {
+            ComponentChanges componentChanges = ComponentChanges.EMPTY;
+            if (this.components != null) {
+                DataResult<ComponentChanges> result = ComponentChanges.CODEC.parse(registries.getOps(JsonOps.INSTANCE), this.components);
+                if (result.error().isPresent()) {
+                    AdditionMain.LOGGER.warn("Invalid components for villager trade item {}: {}", Registries.ITEM.getId(this.item), result.error().get().message());
+                    return null;
+                }
+                componentChanges = result.getOrThrow();
+            }
+
+            TradeOffer tradeOffer;
             if (type.equals("buy")) {
-                TradedItem playerInput = new TradedItem(item, count);
+                TradedItem playerInput = componentChanges.isEmpty() ? new TradedItem(item, count)
+                        : new TradedItem(item.getRegistryEntry(), count, ComponentPredicate.of(componentChanges.toAddedRemovedPair().added()));
                 ItemStack emeraldOut = new ItemStack(Items.EMERALD, price);
-                TradeOffer tradeOffer = new TradeOffer(playerInput, emeraldOut, maxUses, experience, priceMultiplier);
-                ((TradeOfferAccess) tradeOffer).setPlayerExperience(playerExperience);
-                return tradeOffer;
+                tradeOffer = new TradeOffer(playerInput, emeraldOut, maxUses, experience, priceMultiplier);
             } else {
                 TradedItem emeraldInput = new TradedItem(Items.EMERALD, price);
                 ItemStack itemOut = new ItemStack(item, count);
-                TradeOffer tradeOffer = new TradeOffer(emeraldInput, itemOut, maxUses, experience, priceMultiplier);
-                ((TradeOfferAccess) tradeOffer).setPlayerExperience(playerExperience);
-                return tradeOffer;
+                itemOut.applyChanges(componentChanges);
+                tradeOffer = new TradeOffer(emeraldInput, itemOut, maxUses, experience, priceMultiplier);
             }
+            ((TradeOfferAccess) tradeOffer).setPlayerExperience(playerExperience);
+            return tradeOffer;
         }
     }
 

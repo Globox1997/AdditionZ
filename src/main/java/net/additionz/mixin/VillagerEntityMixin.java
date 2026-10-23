@@ -124,7 +124,7 @@ public abstract class VillagerEntityMixin extends MerchantEntity implements Vill
         VillagerProfession profession = villagerEntity.getVillagerData().getProfession();
         int level = villagerEntity.getVillagerData().getLevel();
 
-        List<TradeOffer> extraOffers = TradeOfferLoader.getTradesForProfession(profession, level);
+        List<TradeOffer> extraOffers = TradeOfferLoader.getTradesForProfession(profession, level, villagerEntity.getRegistryManager(), villagerEntity.getRandom());
 
         TradeOfferList offers = villagerEntity.getOffers();
         if (AdditionMain.CONFIG.remove_vanilla_villager_trades && this.previousOfferCount < offers.size()) {
