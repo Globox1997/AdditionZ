@@ -36,7 +36,7 @@ public abstract class PersistentProjectileEntityMixin {
     @Unique
     private int blockPierceLevel;
     @Unique
-    private boolean isPearcing = true;
+    private boolean isPearcing = false;
     @Unique
     private List<BlockPos> piercedBlockPosList = new ArrayList<BlockPos>();
 
@@ -44,15 +44,13 @@ public abstract class PersistentProjectileEntityMixin {
     @Inject(method = "Lnet/minecraft/entity/projectile/PersistentProjectileEntity;<init>(Lnet/minecraft/entity/EntityType;Lnet/minecraft/entity/LivingEntity;Lnet/minecraft/world/World;Lnet/minecraft/item/ItemStack;Lnet/minecraft/item/ItemStack;)V", at = @At("TAIL"))
     protected void PersistentProjectileEntityInitMixin(EntityType<? extends PersistentProjectileEntity> type, LivingEntity owner, World world, ItemStack stack, @Nullable ItemStack shotFrom,
                                                        CallbackInfo info) {
-        if (AdditionMain.CONFIG.block_pierce_enchantment) {
-            Optional<RegistryEntry<Enchantment>> optional = stack.getEnchantments().getEnchantments().stream().filter(entry -> entry.matchesId(AdditionMain.BLOCK_PIERCE))
+        if (AdditionMain.CONFIG.block_pierce_enchantment && shotFrom != null) {
+            Optional<RegistryEntry<Enchantment>> optional = shotFrom.getEnchantments().getEnchantments().stream().filter(entry -> entry.matchesId(AdditionMain.BLOCK_PIERCE))
                     .findFirst();
             if (optional.isPresent() && !optional.isEmpty()) {
-                this.blockPierceLevel = EnchantmentHelper.getLevel(optional.get(), stack);
+                this.blockPierceLevel = EnchantmentHelper.getLevel(optional.get(), shotFrom);
             }
-            if (this.blockPierceLevel == 0) {
-                this.isPearcing = false;
-            }
+            this.isPearcing = this.blockPierceLevel > 0;
         }
     }
 
@@ -70,9 +68,7 @@ public abstract class PersistentProjectileEntityMixin {
         for (int i = 0; i < piercedBlockCount; i++) {
             this.piercedBlockPosList.add(new BlockPos(0, i, 0));
         }
-        if (blockPierceLevel <= piercedBlockCount || blockPierceLevel == 0) {
-            this.isPearcing = false;
-        }
+        this.isPearcing = this.blockPierceLevel > piercedBlockCount;
 
     }
 
