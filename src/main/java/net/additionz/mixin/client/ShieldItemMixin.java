@@ -38,7 +38,8 @@ public abstract class ShieldItemMixin extends Item {
 
     @Override
     public void inventoryTick(ItemStack stack, World world, Entity entity, int slot, boolean selected) {
-        if (world.isClient() && AdditionMain.CONFIG.stampede_enchantment && (selected || slot == 0) && stack.hasEnchantments()
+        boolean offhand = entity instanceof PlayerEntity player && player.getOffHandStack() == stack;
+        if (world.isClient() && AdditionMain.CONFIG.stampede_enchantment && (selected || offhand) && stack.hasEnchantments()
                 && stack.getEnchantments().getEnchantments().stream().anyMatch(entry -> entry.matchesId(AdditionMain.STAMPEDE))) {
             if (stampedeCooldown <= 0) {
                 if (entity instanceof PlayerEntity playerEntity) {
@@ -65,7 +66,7 @@ public abstract class ShieldItemMixin extends Item {
                                         .filter(entry -> entry.matchesId(AdditionMain.STAMPEDE)).findFirst();
                                 if (optional.isPresent() && !optional.isEmpty()) {
                                     int enchantmentLevel = EnchantmentHelper.getLevel(optional.get(), stack);
-                                    ClientPlayNetworking.send(new StampedePacket(value.getId(), enchantmentLevel, slot == 0));
+                                    ClientPlayNetworking.send(new StampedePacket(value.getId(), enchantmentLevel, offhand));
                                     entity.setVelocity(0.0D, 0.0D, 0.0D);
                                     stampedeCooldown = 109;
                                 }
