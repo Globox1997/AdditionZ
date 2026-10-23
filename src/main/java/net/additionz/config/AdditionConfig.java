@@ -95,7 +95,7 @@ public class AdditionConfig implements ConfigData {
     public boolean sneak_through_berries = true;
     public int phantom_tick_time = 72000;
     public boolean ladder_climb_speeding = true;
-    @ConfigEntry.Gui.RequiresRestart
+    @ConfigEntry.Gui.Excluded
     public boolean trinket_slot_arrangement = false;
     public boolean remove_vanilla_villager_trades = false;
     @Comment("Vanilla = 5 trades")
