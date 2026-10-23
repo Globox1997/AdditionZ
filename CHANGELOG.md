@@ -1,5 +1,6 @@
 ### Added:
-- 
+- Custom trades accept components
+- Missing tipped arrows
 ### Fixed:
 - Immature entity bug
 - Chainmail invincible
