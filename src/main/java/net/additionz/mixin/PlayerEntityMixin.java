@@ -43,7 +43,10 @@ public abstract class PlayerEntityMixin extends LivingEntity implements ElytraAc
 
     @Inject(method = "damage", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/player/PlayerEntity;dropShoulderEntities()V"))
     private void damageElytraDisablingMixin(DamageSource source, float amount, CallbackInfoReturnable<Boolean> info) {
-        ServerPlayNetworking.send((ServerPlayerEntity) (Object) this, new ElytraPacket(AdditionMain.CONFIG.disable_elytra_on_damage_time));
+        if (AdditionMain.CONFIG.disable_elytra_on_damage_time > 0) {
+            this.disabledElytraTimer = AdditionMain.CONFIG.disable_elytra_on_damage_time;
+            ServerPlayNetworking.send((ServerPlayerEntity) (Object) this, new ElytraPacket(AdditionMain.CONFIG.disable_elytra_on_damage_time));
+        }
     }
 
     @Inject(method = "tick", at = @At("TAIL"))
