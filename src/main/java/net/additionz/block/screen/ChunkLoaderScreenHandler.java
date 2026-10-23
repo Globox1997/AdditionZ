@@ -31,6 +31,7 @@ public class ChunkLoaderScreenHandler extends ScreenHandler {
         this.chunkLoaderEntity = (ChunkLoaderEntity) playerInventory.player.getWorld().getBlockEntity(buf.pos());
         this.chunkLoaderEntity.setActive(buf.active());
         this.chunkLoaderEntity.setBurnTime(buf.burnTime());
+        this.chunkLoaderEntity.getChunkList().clear();
         this.chunkLoaderEntity.getChunkList().addAll(buf.chunkList());
         this.existingForcedChunkIds = Lists.newArrayList(buf.existingForcedChunkIds());
     }
@@ -110,10 +111,10 @@ public class ChunkLoaderScreenHandler extends ScreenHandler {
             ItemStack itemStack2 = slot.getStack();
             itemStack = itemStack2.copy();
             if (index >= 0 && index < 6) {
-                if (!this.insertItem(itemStack2, 7, 42, false)) {
+                if (!this.insertItem(itemStack2, 6, 42, false)) {
                     return ItemStack.EMPTY;
                 }
-            } else if (index >= 6 && index < 41) {
+            } else if (index >= 6 && index < 42) {
                 if (itemStack.isOf(Items.AMETHYST_SHARD) && !this.insertItem(itemStack2, 0, 1, false)) {
                     return ItemStack.EMPTY;
                 }

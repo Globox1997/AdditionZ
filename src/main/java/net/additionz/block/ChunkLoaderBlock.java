@@ -12,8 +12,10 @@ import net.minecraft.block.BlockWithEntity;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.BlockEntityTicker;
 import net.minecraft.block.entity.BlockEntityType;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.Inventory;
+import net.minecraft.item.ItemStack;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
@@ -45,7 +47,7 @@ public class ChunkLoaderBlock extends BlockWithEntity {
     @Override
     public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit) {
         if (player.getWorld().getBlockEntity(pos) != null && player.getWorld().getBlockEntity(pos) instanceof ChunkLoaderEntity chunkLoaderEntity) {
-            if (player.isCreativeLevelTwoOp() || chunkLoaderEntity.getOwner() == null || chunkLoaderEntity.getOwner().equals(player.getUuid())) {
+            if (chunkLoaderEntity.canAccess(player)) {
                 if (!world.isClient()) {
                     ForcedChunkState forcedChunkState = ((ServerWorld) world).getPersistentStateManager().get(ForcedChunkState.getPersistentStateType(), "chunks");
                     ChunkPos chunkPos = new ChunkPos(pos);
@@ -64,10 +66,20 @@ public class ChunkLoaderBlock extends BlockWithEntity {
     }
 
     @Override
+    public void onPlaced(World world, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack itemStack) {
+        super.onPlaced(world, pos, state, placer, itemStack);
+        if (!world.isClient() && placer instanceof PlayerEntity playerEntity && world.getBlockEntity(pos) instanceof ChunkLoaderEntity chunkLoaderEntity) {
+            chunkLoaderEntity.setOwner(playerEntity.getUuid());
+        }
+    }
+
+    @Override
     public void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
         if (state.hasBlockEntity() && !state.isOf(newState.getBlock()) && world instanceof ServerWorld serverWorld && world.getBlockEntity(pos) instanceof ChunkLoaderEntity chunkLoaderEntity) {
-            for (int i = 0; i < chunkLoaderEntity.getChunkList().size(); i++) {
-                ChunkLoaderEntity.updateChunkLoaderChunk(serverWorld, pos, chunkLoaderEntity.getChunkList().get(i), false);
+            if (chunkLoaderEntity.isActive()) {
+                for (int i = 0; i < chunkLoaderEntity.getChunkList().size(); i++) {
+                    ChunkLoaderEntity.updateChunkLoaderChunk(serverWorld, pos, chunkLoaderEntity.getChunkList().get(i), false);
+                }
             }
             if (chunkLoaderEntity instanceof Inventory) {
                 ItemScatterer.spawn(world, pos, (Inventory) chunkLoaderEntity);

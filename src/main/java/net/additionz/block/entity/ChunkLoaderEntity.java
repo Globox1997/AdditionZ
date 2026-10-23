@@ -63,14 +63,15 @@ public class ChunkLoaderEntity extends BlockEntity implements Inventory, Extende
             if (this.burnTime > 0) {
                 if (this.getMaxChunksLoaded() <= 0) {
                     this.active = false;
-                    if (!this.world.isClient()) {
-                        for (int i = 0; i < this.chunkList.size(); i++) {
-                            updateChunkLoaderChunk((ServerWorld) world, pos, i, false);
-                        }
-                    }
+                    this.updateChunks(false);
+                    this.syncChanges();
                     return;
                 } else if (this.getMaxChunksLoaded() < this.getChunkList().size()) {
-                    this.getChunkList().remove(this.getChunkList().size() - 1);
+                    int chunkId = this.getChunkList().remove(this.getChunkList().size() - 1);
+                    if (!this.world.isClient()) {
+                        updateChunkLoaderChunk((ServerWorld) world, pos, chunkId, false);
+                    }
+                    this.syncChanges();
                 }
                 if (!this.chunkList.isEmpty()) {
                     this.burnTime--;
@@ -80,35 +81,47 @@ public class ChunkLoaderEntity extends BlockEntity implements Inventory, Extende
                             this.removeStack(0, 1);
                         }
                     }
+                    if (!this.world.isClient()) {
+                        markDirty(this.world, this.pos, this.getCachedState());
+                    }
                 }
             } else {
                 this.active = false;
-                if (!this.world.isClient()) {
-                    for (int i = 0; i < this.chunkList.size(); i++) {
-                        updateChunkLoaderChunk((ServerWorld) world, pos, i, false);
-                    }
-                }
+                this.updateChunks(false);
+                this.syncChanges();
             }
         } else if (this.burnTime > 0) {
             if (!this.chunkList.isEmpty()) {
                 this.active = true;
-                if (!this.world.isClient()) {
-                    for (int i = 0; i < this.chunkList.size(); i++) {
-                        updateChunkLoaderChunk((ServerWorld) world, pos, i, true);
-                    }
-                }
+                this.updateChunks(true);
+                this.syncChanges();
             } else if (this.getMaxChunksLoaded() > 0) {
                 this.active = true;
                 this.addChunk(4);
                 if (!this.world.isClient()) {
                     updateChunkLoaderChunk((ServerWorld) world, pos, 4, true);
                 }
+                this.syncChanges();
             }
         } else if (!this.inventory.get(0).isEmpty()) {
             this.burnTime = AdditionMain.CONFIG.chunk_loader_fuel_time;
             if (!this.world.isClient()) {
                 this.removeStack(0, 1);
             }
+        }
+    }
+
+    private void updateChunks(boolean enableChunkLoading) {
+        if (!this.world.isClient()) {
+            for (int i = 0; i < this.chunkList.size(); i++) {
+                updateChunkLoaderChunk((ServerWorld) world, pos, this.chunkList.get(i), enableChunkLoading);
+            }
+        }
+    }
+
+    private void syncChanges() {
+        if (this.world != null && !this.world.isClient()) {
+            this.markDirty();
         }
     }
 
@@ -145,6 +158,15 @@ public class ChunkLoaderEntity extends BlockEntity implements Inventory, Extende
     @Nullable
     public UUID getOwner() {
         return this.owner;
+    }
+
+    public void setOwner(@Nullable UUID owner) {
+        this.owner = owner;
+        this.syncChanges();
+    }
+
+    public boolean canAccess(PlayerEntity player) {
+        return player.isCreativeLevelTwoOp() || this.owner == null || this.owner.equals(player.getUuid());
     }
 
     @Override
@@ -282,11 +304,14 @@ public class ChunkLoaderEntity extends BlockEntity implements Inventory, Extende
     public void addChunk(int chunkId) {
         if (!this.chunkList.contains(chunkId)) {
             this.chunkList.add(chunkId);
+            this.syncChanges();
         }
     }
 
     public void removeChunk(int chunkId) {
-        this.chunkList.remove((Object) chunkId);
+        if (this.chunkList.remove((Object) chunkId)) {
+            this.syncChanges();
+        }
     }
 
     public static void updateChunkLoaderChunk(ServerWorld serverWorld, BlockPos chunkLoaderBlockPos, int chunkId, boolean enableChunkLoading) {
