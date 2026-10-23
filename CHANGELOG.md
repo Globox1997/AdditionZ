@@ -1,6 +1,6 @@
 ### Added:
-- Wandering trader trade count option
-### Fixed:
-- Experience data loading
-### Changed:
 - 
+### Fixed:
+- 
+### Changed:
+- Tweaked villager trading pos feature

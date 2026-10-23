@@ -44,6 +44,8 @@ public abstract class VillagerEntityMixin extends MerchantEntity implements Vill
     @Unique
     private int ironGolemCount = 0;
     @Unique
+    private int previousOfferCount = 0;
+    @Unique
     private static final TrackedData<Boolean> MALE = DataTracker.registerData(VillagerEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
 
     public VillagerEntityMixin(EntityType<? extends MerchantEntity> entityType, World world) {
@@ -76,7 +78,7 @@ public abstract class VillagerEntityMixin extends MerchantEntity implements Vill
     private void interactMobMixin(PlayerEntity player, Hand hand, CallbackInfoReturnable<ActionResult> info) {
         if (AdditionMain.CONFIG.villager_needs_space) {
             if (tradingPos == null) {
-                tradingPos = new BlockPos(this.getBlockPos());
+                tradingPos = this.getBlockPos();
                 tradeCount++;
             } else if (tradingPos.equals(this.getBlockPos())) {
                 tradeCount++;
@@ -85,7 +87,8 @@ public abstract class VillagerEntityMixin extends MerchantEntity implements Vill
                     info.setReturnValue(ActionResult.success(this.getWorld().isClient()));
                 }
             } else {
-                tradeCount = 0;
+                tradingPos = this.getBlockPos();
+                tradeCount = 1;
             }
         }
     }
@@ -109,6 +112,11 @@ public abstract class VillagerEntityMixin extends MerchantEntity implements Vill
         this.dataTracker.set(MALE, world.getRandom().nextFloat() <= 0.5F);
     }
 
+    @Inject(method = "fillRecipes", at = @At("HEAD"))
+    private void fillRecipesStartMixin(CallbackInfo info) {
+        this.previousOfferCount = ((VillagerEntity) (Object) this).getOffers().size();
+    }
+
     @Inject(method = "fillRecipes", at = @At("TAIL"))
     private void fillRecipesMixin(CallbackInfo info) {
         VillagerEntity villagerEntity = (VillagerEntity) (Object) this;
@@ -119,8 +127,8 @@ public abstract class VillagerEntityMixin extends MerchantEntity implements Vill
         List<TradeOffer> extraOffers = TradeOfferLoader.getTradesForProfession(profession, level);
 
         TradeOfferList offers = villagerEntity.getOffers();
-        if (AdditionMain.CONFIG.remove_vanilla_villager_trades) {
-            offers.clear();
+        if (AdditionMain.CONFIG.remove_vanilla_villager_trades && this.previousOfferCount < offers.size()) {
+            offers.subList(this.previousOfferCount, offers.size()).clear();
         }
         if (extraOffers.isEmpty()) {
             return;
@@ -143,7 +151,7 @@ public abstract class VillagerEntityMixin extends MerchantEntity implements Vill
 
     @Override
     protected EntityDimensions getBaseDimensions(EntityPose pose) {
-        return isMaleVillager() ? super.getBaseDimensions(pose) : super.getBaseDimensions(pose).scaled(0.9f).withEyeHeight(1.55f);
+        return !AdditionMain.CONFIG.villager_gender || isMaleVillager() ? super.getBaseDimensions(pose) : super.getBaseDimensions(pose).scaled(0.9f).withEyeHeight(1.55f);
     }
 
     @Shadow
@@ -152,6 +160,9 @@ public abstract class VillagerEntityMixin extends MerchantEntity implements Vill
 
     @Override
     public float getSoundPitch() {
+        if (!AdditionMain.CONFIG.villager_gender) {
+            return super.getSoundPitch();
+        }
         float multiplier = isMaleVillager() ? 1.0f : 1.3f;
         if (this.isBaby()) {
             return ((this.random.nextFloat() - this.random.nextFloat()) * 0.2f + 1.5f) * multiplier;
