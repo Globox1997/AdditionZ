@@ -107,7 +107,7 @@ public abstract class LivingEntityMixin extends Entity implements AttackTimeAcce
 
             if (causedByPlayer && source.getSource() != null && source.getSource() instanceof LivingEntity livingEntity) {
                 Optional<RegistryEntry<Enchantment>> optional = livingEntity.getMainHandStack().getEnchantments().getEnchantments().stream()
-                        .filter(entry -> entry.matchesId(Enchantments.LOOTING.getRegistry())).findFirst();
+                        .filter(entry -> entry.matchesId(Enchantments.LOOTING.getValue())).findFirst();
                 if (optional.isPresent()) {
                     lootingChance += 0.15F * EnchantmentHelper.getLevel(optional.get(), livingEntity.getMainHandStack());
                 }
