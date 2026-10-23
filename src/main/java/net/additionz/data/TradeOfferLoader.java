@@ -89,7 +89,7 @@ public class TradeOfferLoader implements SimpleSynchronousResourceReloadListener
             int price = requireInt(obj, "price");
             int count = obj.has("count") ? obj.get("count").getAsInt() : 1;
             int maxUses = obj.has("maxUses") ? obj.get("maxUses").getAsInt() : 12;
-            float priceMultiplier = obj.has("priceMultiplier") ? obj.get("priceMultiplier").getAsInt() : 0.05f;
+            float priceMultiplier = obj.has("priceMultiplier") ? obj.get("priceMultiplier").getAsFloat() : 0.05f;
             int experience = obj.has("experience") ? obj.get("experience").getAsInt() : 1;
             int playerExperience = obj.has("playerExperience") ? obj.get("playerExperience").getAsInt() : 0;
 
