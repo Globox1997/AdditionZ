@@ -28,6 +28,14 @@ import net.minecraft.world.gen.chunk.ChunkGenerator;
 @Mixin(SpawnHelper.class)
 public class SpawnHelperMixin {
 
+    @Inject(method = "Lnet/minecraft/world/SpawnHelper;spawnEntitiesInChunk(Lnet/minecraft/entity/SpawnGroup;Lnet/minecraft/server/world/ServerWorld;Lnet/minecraft/world/chunk/Chunk;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/world/SpawnHelper$Checker;Lnet/minecraft/world/SpawnHelper$Runner;)V", at = @At("HEAD"))
+    private static void spawnEntitiesInChunkStartMixin(SpawnGroup group, ServerWorld world, Chunk chunk, BlockPos pos, Checker checker, SpawnHelper.Runner runner, CallbackInfo info) {
+        if (group.isRare() && AdditionMain.CONFIG.passive_entity_group_spawn) {
+            ((WorldAccess) world).setLastSpawnBlockPos(null);
+            ((WorldAccess) world).setLastSpawnEntityType(null);
+        }
+    }
+
     @Inject(method = "Lnet/minecraft/world/SpawnHelper;spawnEntitiesInChunk(Lnet/minecraft/entity/SpawnGroup;Lnet/minecraft/server/world/ServerWorld;Lnet/minecraft/world/chunk/Chunk;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/world/SpawnHelper$Checker;Lnet/minecraft/world/SpawnHelper$Runner;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/world/ServerWorld;spawnEntityAndPassengers(Lnet/minecraft/entity/Entity;)V"), locals = LocalCapture.CAPTURE_FAILSOFT)
     private static void spawnEntitiesInChunkMixin(SpawnGroup group, ServerWorld world, Chunk chunk, BlockPos pos, Checker checker, SpawnHelper.Runner runner, CallbackInfo info,
             StructureAccessor structureAccessor, ChunkGenerator chunkGenerator, int i, BlockState blockState, BlockPos.Mutable mutable, int j, int k, int l, int m, int n,
@@ -48,8 +56,8 @@ public class SpawnHelperMixin {
             } else if (p < spawnEntry.minGroupSize && q == o - 1 && ((WorldAccess) world).getLastSpawnBlockPos() != null) {
                 MobEntity mobEntity2 = SpawnHelperMixin.createMob(world, spawnEntry.type);
                 if (mobEntity2 != null && !AdditionMain.CONFIG.passive_entity_group_spawn_exclude.contains(mobEntity2.getType().toString().replace("entity.", "").replace(".", ":")) ) {
+                    mobEntity2.refreshPositionAndAngles(((WorldAccess) world).getLastSpawnBlockPos(), world.getRandom().nextFloat() * 360.0F, 0.0F);
                     mobEntity2.initialize(world, world.getLocalDifficulty(mobEntity2.getBlockPos()), SpawnReason.NATURAL, entityData);
-                    mobEntity2.refreshPositionAndAngles(((WorldAccess) world).getLastSpawnBlockPos(), q, p);
                     world.spawnEntityAndPassengers(mobEntity2);
                 }
             }
