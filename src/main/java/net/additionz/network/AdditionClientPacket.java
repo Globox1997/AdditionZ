@@ -26,7 +26,7 @@ public class AdditionClientPacket {
             int disableElytraTime = payload.disableElytraTime();
             context.client().execute(() -> {
                 MinecraftClient client = context.client();
-                client.player.getItemCooldownManager().set(Items.ELYTRA, 100);
+                client.player.getItemCooldownManager().set(Items.ELYTRA, disableElytraTime);
                 ((ElytraAccess) client.player).setElytraDisablingTime(disableElytraTime);
             });
         });
