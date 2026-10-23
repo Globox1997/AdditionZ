@@ -182,7 +182,7 @@ public class AdditionMain implements ModInitializer {
 
         AdditionServerPacket.init();
 
-        Registry.register(Registries.SCREEN_HANDLER, "fletching", FLETCHING);
+        Registry.register(Registries.SCREEN_HANDLER, identifierOf("fletching"), FLETCHING);
         Registry.register(Registries.SCREEN_HANDLER, identifierOf("chunk_loader"), CHUNK_LOADER_SCREEN_HANDLER);
 
         ResourceManagerHelper.get(ResourceType.SERVER_DATA).registerReloadListener(new ExperienceLoader());
@@ -217,7 +217,7 @@ public class AdditionMain implements ModInitializer {
 
         @Override
         public TradeOffer create(Entity entity, Random random) {
-            return this.offer;
+            return this.offer.copy();
         }
     }
 
