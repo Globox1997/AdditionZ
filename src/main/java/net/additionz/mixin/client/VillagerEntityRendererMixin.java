@@ -56,7 +56,7 @@ public abstract class VillagerEntityRendererMixin extends MobEntityRenderer<Vill
     @Override
     public void render(VillagerEntity villagerEntity, float f, float g, MatrixStack matrixStack, VertexConsumerProvider vertexConsumerProvider, int i) {
         ModelPart nose = ((VillagerAccess) this.getModel()).getNose();
-        if (!((VillagerAccess) villagerEntity).isMaleVillager()) {
+        if (AdditionMain.CONFIG.villager_gender && !((VillagerAccess) villagerEntity).isMaleVillager()) {
             nose.pivotY = -2.3f;
             nose.pivotZ = -1.2f;
             nose.xScale = 0.7f;
