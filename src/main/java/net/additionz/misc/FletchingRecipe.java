@@ -129,8 +129,11 @@ public class FletchingRecipe implements Recipe<FletchingRecipeInput> {
 
     @Override
     public boolean matches(FletchingRecipeInput fletchingRecipeInput, World world) {
-        if (this.addition.isPresent() && !this.addition.get().isEmpty() && fletchingRecipeInput.addition() != null
-                && !ItemStack.areItemsAndComponentsEqual(this.addition.get(), fletchingRecipeInput.addition())) {
+        if (this.hasAddition()) {
+            if (fletchingRecipeInput.addition() != null && !ItemStack.areItemsAndComponentsEqual(this.addition.get(), fletchingRecipeInput.addition())) {
+                return false;
+            }
+        } else if (fletchingRecipeInput.addition() != null && !fletchingRecipeInput.addition().isEmpty()) {
             return false;
         }
         return this.bottom.test(fletchingRecipeInput.bottom()) && this.middle.test(fletchingRecipeInput.middle()) && this.top.test(fletchingRecipeInput.top());
@@ -139,7 +142,7 @@ public class FletchingRecipe implements Recipe<FletchingRecipeInput> {
     @Override
     public ItemStack craft(FletchingRecipeInput fletchingRecipeInput, WrapperLookup wrapperLookup) {
         ItemStack itemStack = this.result.copy();
-        if (fletchingRecipeInput.addition() != null && !fletchingRecipeInput.addition().isEmpty() && !fletchingRecipeInput.addition().getComponentChanges().isEmpty()) {
+        if (this.hasAddition() && fletchingRecipeInput.addition() != null && !fletchingRecipeInput.addition().isEmpty() && !fletchingRecipeInput.addition().getComponentChanges().isEmpty()) {
             itemStack = fletchingRecipeInput.addition().copyComponentsToNewStack(this.result.getItem(), this.result.getCount());
             itemStack.applyUnvalidatedChanges(this.result.getComponentChanges());
         }
