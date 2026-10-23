@@ -36,7 +36,7 @@ public abstract class FarmlandBlockMixin extends Block {
     @Inject(method = "onLandedUpon", at = @At(value = "INVOKE", target = "Lnet/minecraft/block/FarmlandBlock;setToDirt(Lnet/minecraft/entity/Entity;Lnet/minecraft/block/BlockState;Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;)V"), cancellable = true)
     private void onLandedUponMixin(World world, BlockState state, BlockPos pos, Entity entity, float fallDistance, CallbackInfo info) {
         if (AdditionMain.CONFIG.feather_falling_trample && ((LivingEntity) entity).getEquippedStack(EquipmentSlot.FEET).getEnchantments().getEnchantments().stream()
-                .anyMatch(entry -> entry.matchesId(Enchantments.FEATHER_FALLING.getRegistry()))) {
+                .anyMatch(entry -> entry.matchesId(Enchantments.FEATHER_FALLING.getValue()))) {
             super.onLandedUpon(world, state, pos, entity, fallDistance);
             info.cancel();
         }
