@@ -2,14 +2,19 @@ package net.additionz.mixin;
 
 import net.additionz.AdditionMain;
 import net.additionz.access.PassiveAgeAccess;
+import net.minecraft.entity.EntityData;
 import net.minecraft.entity.EntityType;
+import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.mob.PathAwareEntity;
 import net.minecraft.entity.passive.PassiveEntity;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.world.LocalDifficulty;
+import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -18,6 +23,7 @@ import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(PassiveEntity.class)
 public abstract class PassiveEntityMixin extends PathAwareEntity implements PassiveAgeAccess {
@@ -63,6 +69,16 @@ public abstract class PassiveEntityMixin extends PathAwareEntity implements Pass
 
     @Inject(method = "setBaby", at = @At("HEAD"))
     private void setBabyMixin(boolean baby, CallbackInfo info) {
+        if (baby) {
+            this.passiveAge = -AdditionMain.CONFIG.baby_grow_time * 2;
+        } else {
+            this.passiveAge = 0;
+            this.dataTracker.set(IMMATURE, false);
+        }
+    }
+
+    @Inject(method = "initialize", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/passive/PassiveEntity;setBreedingAge(I)V", shift = At.Shift.AFTER))
+    private void initializeMixin(ServerWorldAccess world, LocalDifficulty difficulty, SpawnReason spawnReason, @Nullable EntityData entityData, CallbackInfoReturnable<EntityData> info) {
         this.passiveAge = -AdditionMain.CONFIG.baby_grow_time * 2;
     }
 
@@ -95,7 +111,7 @@ public abstract class PassiveEntityMixin extends PathAwareEntity implements Pass
         }
     }
 
-    @ModifyConstant(method = "setBaby", constant = @Constant(intValue = -24000))
+    @ModifyConstant(method = { "setBaby", "initialize" }, constant = @Constant(intValue = -24000))
     private int setBabyMixin(int original) {
         return AdditionMain.CONFIG.baby_grow_time != 0 ? (-AdditionMain.CONFIG.baby_grow_time) : original;
     }
