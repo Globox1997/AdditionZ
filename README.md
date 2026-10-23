@@ -2,7 +2,7 @@
 AdditionZ adds random features to the game.
 
 ### Installation
-AdditionZ is a mod built for the [Fabric Loader](https://fabricmc.net/). It requires [Fabric API](https://www.curseforge.com/minecraft/mc-mods/fabric-api) and [Cloth Config API](https://www.curseforge.com/minecraft/mc-mods/cloth-config) to be installed separately; all other dependencies are installed with the mod.
+AdditionZ is a mod built for the [Fabric Loader](https://fabricmc.net/). It requires [Fabric API](https://www.curseforge.com/minecraft/mc-mods/fabric-api), [Cloth Config API](https://www.curseforge.com/minecraft/mc-mods/cloth-config) and [LibZ](https://www.curseforge.com/minecraft/mc-mods/libz) to be installed separately; all other dependencies are installed with the mod.
 
 ### License
 AdditionZ is licensed under MIT.
@@ -93,6 +93,43 @@ File must be stored under `data/modid/villager_trades`.
         "playerExperience": 3
       }
     ]
+  }
+}
+```
+
+Professions can be namespaced to add trades to modded professions, e.g. `"mymod:blacksmith"`. Without a namespace `minecraft` is used.  
+Instead of an array a level can be an object with `count` and `trades`. The villager then gets `count` random trades of that level instead of all of them.  
+Each trade can have an optional `components` object which gets applied to the traded item. For `buy` trades the item of the player has to match these components.
+```json
+{
+  "librarian": {
+    "2": {
+      "count": 1,
+      "trades": [
+        {
+          "type": "sell",
+          "item": "minecraft:enchanted_book",
+          "price": 20,
+          "components": {
+            "minecraft:stored_enchantments": {
+              "levels": {
+                "minecraft:mending": 1
+              }
+            }
+          }
+        },
+        {
+          "type": "sell",
+          "item": "minecraft:potion",
+          "price": 5,
+          "components": {
+            "minecraft:potion_contents": {
+              "potion": "minecraft:strong_healing"
+            }
+          }
+        }
+      ]
+    }
   }
 }
 ```

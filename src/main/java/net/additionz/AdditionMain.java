@@ -1,7 +1,7 @@
 package net.additionz;
 
 import me.shedaniel.autoconfig.AutoConfig;
-import me.shedaniel.autoconfig.serializer.GsonConfigSerializer;
+import me.shedaniel.autoconfig.serializer.JanksonConfigSerializer;
 import net.additionz.block.ChunkLoaderBlock;
 import net.additionz.block.entity.ChunkLoaderEntity;
 import net.additionz.block.screen.ChunkLoaderScreenHandler;
@@ -65,6 +65,9 @@ import net.minecraft.village.VillagerProfession;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 
 public class AdditionMain implements ModInitializer {
@@ -76,9 +79,10 @@ public class AdditionMain implements ModInitializer {
     public static final Map<EntityType<?>, Integer> ENTITY_EXPERIENCE_MAP = new HashMap<>();
     public static final Map<EntityType<?>, Integer> BREEDING_EXPERIENCE_MAP = new HashMap<>();
     public static final Map<Item, Integer> FISHING_EXPERIENCE_MAP = new HashMap<>();
-    public static final Map<VillagerProfession, Map<Integer, List<TradeOfferLoader.TradeOfferData>>> TRADE_MAP = new HashMap<>();
+    public static final Map<VillagerProfession, Map<Integer, TradeOfferLoader.LevelTrades>> TRADE_MAP = new HashMap<>();
 
     public static final TagKey<Block> PATH_BLOCKS = TagKey.of(RegistryKeys.BLOCK, identifierOf("path_blocks"));
+    public static final TagKey<Block> EAGLE_EYED_ORES = TagKey.of(RegistryKeys.BLOCK, identifierOf("eagle_eyed_ores"));
     public static final TagKey<Item> SPYGLASSES = TagKey.of(RegistryKeys.ITEM, Identifier.of("minecraft", "spyglasses"));
 
     public static final Identifier BLOCK_PIERCE = identifierOf("block_pierce");
@@ -124,7 +128,8 @@ public class AdditionMain implements ModInitializer {
     public void onInitialize() {
 
         // Config
-        AutoConfig.register(AdditionConfig.class, GsonConfigSerializer::new);
+        migrateConfig();
+        AutoConfig.register(AdditionConfig.class, JanksonConfigSerializer::new);
         CONFIG = AutoConfig.getConfigHolder(AdditionConfig.class).getConfig();
 
         // Has to get registered
@@ -187,6 +192,18 @@ public class AdditionMain implements ModInitializer {
 
         ResourceManagerHelper.get(ResourceType.SERVER_DATA).registerReloadListener(new ExperienceLoader());
         ResourceManagerHelper.get(ResourceType.SERVER_DATA).registerReloadListener(new TradeOfferLoader());
+    }
+
+    private static void migrateConfig() {
+        Path gsonConfigPath = FabricLoader.getInstance().getConfigDir().resolve("additionz.json");
+        Path janksonConfigPath = FabricLoader.getInstance().getConfigDir().resolve("additionz.json5");
+        if (Files.exists(gsonConfigPath) && !Files.exists(janksonConfigPath)) {
+            try {
+                Files.copy(gsonConfigPath, janksonConfigPath);
+            } catch (IOException e) {
+                LOGGER.error("Failed to migrate config {} to {}: {}", gsonConfigPath, janksonConfigPath, e.toString());
+            }
+        }
     }
 
     public static boolean tryUseTotemOfNonBreaking(PlayerEntity playerEntity, ItemStack itemStack) {

@@ -5,13 +5,14 @@ import me.shedaniel.autoconfig.annotation.ConfigEntry;
 import me.shedaniel.autoconfig.annotation.Config;
 import me.shedaniel.cloth.clothconfig.shadowed.blue.endless.jankson.Comment;
 import net.additionz.AdditionMain;
+import net.libz.api.ConfigSync;
 
 import java.util.ArrayList;
 import java.util.List;
 
 @Config(name = "additionz")
 @Config.Gui.Background("minecraft:textures/block/stone.png")
-public class AdditionConfig implements ConfigData {
+public class AdditionConfig implements ConfigData, ConfigSync {
 
     public boolean feather_falling_trample = true;
     public boolean enderman_particles = true;
@@ -24,8 +25,10 @@ public class AdditionConfig implements ConfigData {
     @Comment("Disable when LevelZ mod installed")
     @ConfigEntry.Gui.RequiresRestart
     public boolean inaccuracy_curse_enchantment = !AdditionMain.isLevelzLoaded;
+    @ConfigSync.ClientOnly
     public boolean polar_star = true;
     @Comment("Only visible through spy glass")
+    @ConfigSync.ClientOnly
     public boolean other_stars = true;
     public boolean custom_item_name_non_despawn = true;
     @ConfigEntry.Gui.RequiresRestart
@@ -49,6 +52,7 @@ public class AdditionConfig implements ConfigData {
     public boolean husk_drops_sand = true;
     @ConfigEntry.Gui.RequiresRestart
     public boolean trident_buried_treasure = true;
+    @ConfigSync.ClientOnly
     public boolean villager_sleeping_eyes = true;
     public boolean villager_gender = false;
     @Comment("No trading when villager has no space")
@@ -73,11 +77,14 @@ public class AdditionConfig implements ConfigData {
     @Comment("Heal passive entity 2hp every ticks")
     public int heal_passive_entity_over_time_ticks = 1200;
     @Comment("Change slot highlight to texture")
+    @ConfigSync.ClientOnly
     public boolean change_slot_highlight = false;
     public boolean fletching_table_use = true;
+    @ConfigSync.ClientOnly
     public boolean show_component_tooltip = false;
     @Comment("Repair trident with prismarine shards")
     public boolean repair_trident = true;
+    @ConfigSync.ClientOnly
     public boolean show_jukebox_disc = true;
     public boolean snow_under_trees = true;
     public boolean spawn_not_on_leaves = true;
@@ -96,6 +103,7 @@ public class AdditionConfig implements ConfigData {
     public int phantom_tick_time = 72000;
     public boolean ladder_climb_speeding = true;
     @ConfigEntry.Gui.Excluded
+    @ConfigSync.ClientOnly
     public boolean trinket_slot_arrangement = false;
     public boolean remove_vanilla_villager_trades = false;
     @Comment("Vanilla = 5 trades")
@@ -108,5 +116,10 @@ public class AdditionConfig implements ConfigData {
 
     @Comment("Time in ticks: baby animal grows")
     public int baby_grow_time = 12000;
+
+    @Override
+    public void updateConfig(ConfigData data) {
+        AdditionMain.CONFIG = (AdditionConfig) data;
+    }
 
 }
