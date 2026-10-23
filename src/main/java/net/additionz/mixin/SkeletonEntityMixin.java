@@ -25,7 +25,10 @@ public abstract class SkeletonEntityMixin extends AbstractSkeletonEntity {
                 this.getMainHandStack().damage(1, this, LivingEntity.getSlotForHand(ProjectileUtil.getHandPossiblyHolding(this, bowItem)));
             if (AdditionMain.CONFIG.break_skeleton_bow_chance > 0.001F && this.getWorld().getRandom().nextFloat() <= AdditionMain.CONFIG.break_skeleton_bow_chance) {
                 this.getMainHandStack().damage(this.getMainHandStack().getMaxDamage(), this, LivingEntity.getSlotForHand(ProjectileUtil.getHandPossiblyHolding(this, bowItem)));
+            }
+            if (this.getMainHandStack().isEmpty()) {
                 this.updateAttackType();
+                return;
             }
         }
         super.shootAt(target, pullProgress);
