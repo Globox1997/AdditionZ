@@ -22,8 +22,7 @@ public class ExperienceLoader implements SimpleSynchronousResourceReloadListener
     public void reload(ResourceManager resourceManager) {
         AdditionMain.ENTITY_EXPERIENCE_MAP.clear();
         resourceManager.findResources("entity_experience", id -> id.getPath().endsWith(".json")).forEach((id, resourceRef) -> {
-            try {
-                InputStream stream = resourceRef.getInputStream();
+            try (InputStream stream = resourceRef.getInputStream()) {
                 JsonObject data = JsonParser.parseReader(new InputStreamReader(stream)).getAsJsonObject();
 
                 for (String entityType : data.keySet()) {
@@ -40,8 +39,7 @@ public class ExperienceLoader implements SimpleSynchronousResourceReloadListener
         });
         AdditionMain.BREEDING_EXPERIENCE_MAP.clear();
         resourceManager.findResources("breeding_experience", id -> id.getPath().endsWith(".json")).forEach((id, resourceRef) -> {
-            try {
-                InputStream stream = resourceRef.getInputStream();
+            try (InputStream stream = resourceRef.getInputStream()) {
                 JsonObject data = JsonParser.parseReader(new InputStreamReader(stream)).getAsJsonObject();
 
                 for (String entityType : data.keySet()) {
@@ -58,8 +56,7 @@ public class ExperienceLoader implements SimpleSynchronousResourceReloadListener
         });
         AdditionMain.FISHING_EXPERIENCE_MAP.clear();
         resourceManager.findResources("fishing_experience", id -> id.getPath().endsWith(".json")).forEach((id, resourceRef) -> {
-            try {
-                InputStream stream = resourceRef.getInputStream();
+            try (InputStream stream = resourceRef.getInputStream()) {
                 JsonObject data = JsonParser.parseReader(new InputStreamReader(stream)).getAsJsonObject();
 
                 for (String itemId : data.keySet()) {
