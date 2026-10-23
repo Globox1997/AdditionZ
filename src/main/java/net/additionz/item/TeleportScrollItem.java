@@ -53,8 +53,7 @@ public class TeleportScrollItem extends Item {
             if (!world.isClient() && user instanceof ServerPlayerEntity serverPlayerEntity) {
                 TeleportTarget teleportTarget = serverPlayerEntity.getRespawnTarget(true, TeleportTarget.NO_OP);
                 serverPlayerEntity.teleport(teleportTarget.world(), teleportTarget.pos().getX(), teleportTarget.pos().getY(), teleportTarget.pos().getZ(), user.getYaw(), user.getPitch());
-            } else {
-                world.playSound(null, user.getBlockPos(), SoundEvents.ITEM_CHORUS_FRUIT_TELEPORT, SoundCategory.PLAYERS);
+                serverPlayerEntity.getWorld().playSound(null, serverPlayerEntity.getBlockPos(), SoundEvents.ITEM_CHORUS_FRUIT_TELEPORT, SoundCategory.PLAYERS);
             }
         }
     }
