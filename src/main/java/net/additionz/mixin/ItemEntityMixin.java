@@ -21,8 +21,8 @@ public abstract class ItemEntityMixin extends Entity {
         super(type, world);
     }
 
-    @Inject(method = "Lnet/minecraft/entity/ItemEntity;<init>(Lnet/minecraft/world/World;DDDLnet/minecraft/item/ItemStack;)V", at = @At("TAIL"))
-    private void initMixin(World world, double x, double y, double z, ItemStack stack, CallbackInfo info) {
+    @Inject(method = "Lnet/minecraft/entity/ItemEntity;<init>(Lnet/minecraft/world/World;DDDLnet/minecraft/item/ItemStack;DDD)V", at = @At("TAIL"))
+    private void initMixin(World world, double x, double y, double z, ItemStack stack, double velocityX, double velocityY, double velocityZ, CallbackInfo info) {
         if (AdditionMain.CONFIG.custom_item_name_non_despawn && getStack().get(DataComponentTypes.CUSTOM_NAME) != null) {
             setNeverDespawn();
         }
