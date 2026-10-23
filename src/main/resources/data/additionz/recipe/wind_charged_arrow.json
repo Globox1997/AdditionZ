@@ -1,0 +1,29 @@
+{
+    "type": "minecraft:fletching",
+    "top": {
+        "item": "minecraft:flint"
+    },
+    "middle": {
+        "item": "minecraft:stick"
+    },
+    "bottom": {
+        "item": "minecraft:feather"
+    },
+    "addition": {
+        "id": "minecraft:potion",
+        "components": {
+            "minecraft:potion_contents": {
+                "potion": "minecraft:wind_charged"
+            }
+        }
+    },
+    "result": {
+        "id": "minecraft:tipped_arrow",
+        "count": 6,
+        "components": {
+            "minecraft:potion_contents": {
+                "potion": "minecraft:wind_charged"
+            }
+        }
+    }
+}
