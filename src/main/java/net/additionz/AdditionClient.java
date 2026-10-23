@@ -1,7 +1,6 @@
 package net.additionz;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-
 import net.additionz.block.JukeBoxEntityRenderer;
 import net.additionz.block.render.ChunkLoaderRenderer;
 import net.additionz.block.screen.ChunkLoaderScreen;
@@ -14,9 +13,6 @@ import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.ExperienceDroppingBlock;
-import net.minecraft.block.RedstoneBlock;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
@@ -78,8 +74,7 @@ public class AdditionClient implements ClientModInitializer {
                     for (int i = -1; i < 2; i++) {
                         for (int u = -1; u < 2; u++) {
                             BlockPos otherPos = pos.up(k).north(i).east(u);
-                            if ((client.world.getBlockState(otherPos).getBlock() instanceof ExperienceDroppingBlock || client.world.getBlockState(otherPos).getBlock() instanceof RedstoneBlock
-                                    || client.world.getBlockState(otherPos).isOf(Blocks.ANCIENT_DEBRIS))) {
+                            if (client.world.getBlockState(otherPos).isIn(AdditionMain.EAGLE_EYED_ORES)) {
                                 context.getMatrices().push();
                                 context.getMatrices().translate(0.0f, 0.0f, 51.0f);
                                 RenderSystem.enableBlend();
