@@ -60,6 +60,10 @@
     "text.autoconfig.additionz.option.trinket_slot_arrangement": "Trinket Slot Arrangement",
     "text.autoconfig.additionz.option.remove_vanilla_villager_trades": "Remove Vanilla Villager Trades",
     "text.autoconfig.additionz.option.wandering_trader_trade_count": "Wandering Trader Trade Count",
+    "text.autoconfig.additionz.option.baseVillagerOfTheHeroDiscount": "Base HOTV Discount",
+    "text.autoconfig.additionz.option.extraVillagerOfTheHeroDiscount": "Extra HOTV Discount",
+    "text.autoconfig.additionz.option.maxReputationDiscount": "Max Reputation Discount",
+    "text.autoconfig.additionz.option.maxReputation": "Max Reputation",
 
     "text.autoconfig.additionz.option.passive_entity_group_spawn": "Passive Entity Group Spawn",
     "text.autoconfig.additionz.option.passive_entity_group_spawn_exclude": "Passive Entity Group Spawn Exclude",

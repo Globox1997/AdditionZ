@@ -39,6 +39,9 @@ public class AdditionzMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.contains("TideFishingHookMixin") && (!FabricLoader.getInstance().isModLoaded("levelz") || !FabricLoader.getInstance().isModLoaded("tide"))) {
             return false;
         }
+        if (mixinClassName.contains("NumismaticVillagerMixin") && !FabricLoader.getInstance().isModLoaded("numismatic-overhaul")) {
+            return false;
+        }
 
         return true;
     }

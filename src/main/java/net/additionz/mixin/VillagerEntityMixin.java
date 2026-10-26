@@ -8,16 +8,21 @@ import net.minecraft.entity.*;
 import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
+import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.passive.MerchantEntity;
 import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
+import net.minecraft.util.Util;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.village.TradeOffer;
 import net.minecraft.village.TradeOfferList;
+import net.minecraft.village.VillagerData;
 import net.minecraft.village.VillagerProfession;
 import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
@@ -28,9 +33,13 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Mixin(VillagerEntity.class)
@@ -47,6 +56,10 @@ public abstract class VillagerEntityMixin extends MerchantEntity implements Vill
     private int previousOfferCount = 0;
     @Unique
     private static final TrackedData<Boolean> MALE = DataTracker.registerData(VillagerEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
+    @Unique
+    private final List<TradeOfferList> offerList = new ArrayList<>();
+    @Unique
+    private final List<String> jobList = new ArrayList<>();
 
     public VillagerEntityMixin(EntityType<? extends MerchantEntity> entityType, World world) {
         super(entityType, world);
@@ -62,6 +75,13 @@ public abstract class VillagerEntityMixin extends MerchantEntity implements Vill
         nbt.putInt("TradeCount", tradeCount);
         nbt.putInt("IronGolemCount", ironGolemCount);
         nbt.putBoolean("Male", this.dataTracker.get(MALE));
+
+        for (int i = 0; i < this.jobList.size(); ++i) {
+            String jobString = "OldOffer" + i;
+            nbt.putString(jobString + "OldWork", this.jobList.get(i));
+            nbt.put(jobString, TradeOfferList.CODEC.encodeStart(this.getRegistryManager().getOps(NbtOps.INSTANCE), this.offerList.get(i)).getOrThrow());
+        }
+        nbt.putInt("JobCount", this.jobList.size());
     }
 
     @Inject(method = "readCustomDataFromNbt", at = @At("TAIL"))
@@ -72,6 +92,17 @@ public abstract class VillagerEntityMixin extends MerchantEntity implements Vill
         tradeCount = nbt.getInt("TradeCount");
         ironGolemCount = nbt.getInt("IronGolemCount");
         this.dataTracker.set(MALE, nbt.getBoolean("Male"));
+
+        for (int i = 0; i < nbt.getInt("JobCount"); ++i) {
+            String jobString = "OldOffer" + i;
+            jobList.add(nbt.getString(jobString + "OldWork"));
+            if (nbt.contains(jobString, 10)) {
+                TradeOfferList.CODEC.parse(this.getRegistryManager().getOps(NbtOps.INSTANCE), nbt.get(jobString)).resultOrPartial(Util.addPrefix("Failed to load offers: ", AdditionMain.LOGGER::warn))
+                        .ifPresent(offers -> {
+                            this.offerList.add(offers);
+                        });
+            }
+        }
     }
 
     @Inject(method = "interactMob", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/passive/VillagerEntity;beginTradeWith(Lnet/minecraft/entity/player/PlayerEntity;)V"), cancellable = true)
@@ -139,6 +170,52 @@ public abstract class VillagerEntityMixin extends MerchantEntity implements Vill
     @Inject(method = "afterUsing", at = @At(value = "INVOKE", target = "Lnet/minecraft/village/TradeOffer;shouldRewardPlayerExperience()Z"), cancellable = true)
     private void afterUsingMixin(TradeOffer offer, CallbackInfo info) {
         ExperienceUtil.afterTradeHelper(this, offer, info);
+    }
+
+    @Redirect(method = "prepareOffersFor", at = @At(value = "INVOKE", target = "Lnet/minecraft/village/TradeOffer;increaseSpecialPrice(I)V", ordinal = 0))
+    private void prepareOffersForRedirect(TradeOffer tradeOffer, int amount) {
+        if (tradeOffer.getOriginalFirstBuyItem().getCount() * AdditionMain.CONFIG.maxReputationDiscount < MathHelper.abs(amount)) {
+            tradeOffer.increaseSpecialPrice(-MathHelper.floor((float) AdditionMain.CONFIG.maxReputationDiscount * tradeOffer.getOriginalFirstBuyItem().getCount()));
+        } else {
+            tradeOffer.increaseSpecialPrice(amount);
+        }
+    }
+
+    @Redirect(method = "prepareOffersFor", at = @At(value = "INVOKE", target = "Lnet/minecraft/village/TradeOffer;increaseSpecialPrice(I)V", ordinal = 1))
+    private void prepareOffersForRedirect(TradeOffer tradeOffer, int amount, PlayerEntity playerEntity) {
+        double d = AdditionMain.CONFIG.baseVillagerOfTheHeroDiscount
+                + AdditionMain.CONFIG.extraVillagerOfTheHeroDiscount * playerEntity.getStatusEffect(StatusEffects.HERO_OF_THE_VILLAGE).getAmplifier();
+        int k = (int) Math.floor(d * (double) tradeOffer.getOriginalFirstBuyItem().getCount());
+        tradeOffer.increaseSpecialPrice(-Math.max(k, 0));
+    }
+
+    @Inject(method = "setVillagerData", at = @At(value = "INVOKE_ASSIGN", target = "Lnet/minecraft/entity/passive/VillagerEntity;getVillagerData()Lnet/minecraft/village/VillagerData;"), locals = LocalCapture.CAPTURE_FAILSOFT)
+    private void setVillagerDataMixin(VillagerData villagerData, CallbackInfo info, VillagerData villagerData2) {
+        if (!offerList.contains(this.getOffers())) {
+            offerList.add(this.getOffers());
+            jobList.add(villagerData2.getProfession().toString());
+        }
+    }
+
+    @ModifyVariable(method = "prepareOffersFor", at = @At(value = "INVOKE_ASSIGN", target = "Lnet/minecraft/entity/passive/VillagerEntity;getReputation(Lnet/minecraft/entity/player/PlayerEntity;)I"), ordinal = 0)
+    private int prepareOffersForReputationMixin(int i) {
+        if (i > AdditionMain.CONFIG.maxReputation) {
+            i = AdditionMain.CONFIG.maxReputation;
+        }
+        return i;
+    }
+
+    @Override
+    public TradeOfferList getOffers() {
+        if (this.offers == null) {
+            if (this.jobList != null && this.jobList.contains(((VillagerEntity) (Object) this).getVillagerData().getProfession().toString())) {
+                this.offers = this.offerList.get(this.jobList.indexOf(((VillagerEntity) (Object) this).getVillagerData().getProfession().toString()));
+            } else {
+                this.offers = new TradeOfferList();
+                this.fillRecipes();
+            }
+        }
+        return this.offers;
     }
 
     @Override

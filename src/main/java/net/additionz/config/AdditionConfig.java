@@ -108,6 +108,12 @@ public class AdditionConfig implements ConfigData, ConfigSync {
     public boolean remove_vanilla_villager_trades = false;
     @Comment("Vanilla = 5 trades")
     public int wandering_trader_trade_count = 5;
+    @Comment("Hero Of The Villager Discount 0.2 = 20%")
+    public double baseVillagerOfTheHeroDiscount = 0.2D;
+    public double extraVillagerOfTheHeroDiscount = 0.05D;
+
+    public double maxReputationDiscount = 0.2D;
+    public int maxReputation = 25;
 
     @Comment("Mobs like animals get spawned with a higher chance in a group")
     public boolean passive_entity_group_spawn = true;
