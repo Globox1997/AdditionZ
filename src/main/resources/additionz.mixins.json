@@ -58,10 +58,13 @@
     "compat.TideFishingHookMixin"
   ],
   "client": [
+    "accessor.KeyBindingEntryAccess",
+    "client.ControlsListWidgetMixin",
     "client.CreativeInventoryScreenMixin",
     "client.HandledScreenMixin",
     "client.InventoryScreenMixin",
     "client.ItemStackMixin",
+    "client.KeybindsScreenMixin",
     "client.LivingEntityRendererMixin",
     "client.ShieldItemMixin",
     "client.SurvivalTrinketSlotMixin",

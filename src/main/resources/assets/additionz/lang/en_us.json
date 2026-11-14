@@ -99,6 +99,8 @@
     "container.chunk_loader": "Chunk Loader",
 
     "text.additionz.component": "Component:",
+    "text.additionz.keybind_search": "Search Key Binds",
+    "text.additionz.keybind_search.hint": "Search...",
 
     "emi.category.additionz.fletching": "Fletching",
     "category.additionz.fletching": "Fletching",
