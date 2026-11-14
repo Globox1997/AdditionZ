@@ -1,6 +1,7 @@
 package net.additionz.mixin.client;
 
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -9,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import net.additionz.AdditionMain;
 import net.additionz.access.VillagerAccess;
 import net.additionz.misc.VillagerEntitySleepingFeatureRenderer;
+import net.additionz.util.VillagerModelUtil;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.model.ModelPart;
@@ -26,7 +28,10 @@ import net.minecraft.util.Identifier;
 @Mixin(VillagerEntityRenderer.class)
 public abstract class VillagerEntityRendererMixin extends MobEntityRenderer<VillagerEntity, VillagerResemblingModel<VillagerEntity>> {
 
+    @Unique
     private static final Identifier FEMALE_TEXTURE = Identifier.of("textures/entity/villager/female_villager.png");
+    @Unique
+    private static final Identifier FRESH_ANIMATIONS_FEMALE_TEXTURE = AdditionMain.identifierOf("textures/entity/villager/female_villager_fresh_animations.png");
 
     public VillagerEntityRendererMixin(Context context, VillagerResemblingModel<VillagerEntity> entityModel, float f) {
         super(context, entityModel, f);
@@ -42,7 +47,7 @@ public abstract class VillagerEntityRendererMixin extends MobEntityRenderer<Vill
     @Inject(method = "getTexture", at = @At("RETURN"), cancellable = true)
     private void getTextureMixin(VillagerEntity villagerEntity, CallbackInfoReturnable<Identifier> info) {
         if (AdditionMain.CONFIG.villager_gender && !((VillagerAccess) villagerEntity).isMaleVillager()) {
-            info.setReturnValue(FEMALE_TEXTURE);
+            info.setReturnValue(VillagerModelUtil.hasFreshAnimationsModel() ? FRESH_ANIMATIONS_FEMALE_TEXTURE : FEMALE_TEXTURE);
         }
     }
 
@@ -55,6 +60,10 @@ public abstract class VillagerEntityRendererMixin extends MobEntityRenderer<Vill
 
     @Override
     public void render(VillagerEntity villagerEntity, float f, float g, MatrixStack matrixStack, VertexConsumerProvider vertexConsumerProvider, int i) {
+        if (VillagerModelUtil.hasCustomModel()) {
+            super.render(villagerEntity, f, g, matrixStack, vertexConsumerProvider, i);
+            return;
+        }
         ModelPart nose = ((VillagerAccess) this.getModel()).getNose();
         if (AdditionMain.CONFIG.villager_gender && !((VillagerAccess) villagerEntity).isMaleVillager()) {
             nose.pivotY = -2.3f;

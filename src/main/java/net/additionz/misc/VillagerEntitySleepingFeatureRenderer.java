@@ -2,6 +2,7 @@ package net.additionz.misc;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 
+import net.additionz.util.VillagerModelUtil;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.OverlayTexture;
@@ -26,7 +27,7 @@ public class VillagerEntitySleepingFeatureRenderer extends FeatureRenderer<Villa
 
     @Override
     public void render(MatrixStack matrixStack, VertexConsumerProvider vertexConsumerProvider, int i, VillagerEntity villagerEntity, float f, float g, float h, float j, float k, float l) {
-        if (villagerEntity.isSleeping()) {
+        if (villagerEntity.isSleeping() && !VillagerModelUtil.hasCustomModel()) {
             VertexConsumer vertexConsumer = vertexConsumerProvider.getBuffer(EYE_LAYER);
             RenderSystem.enableBlend();
             this.getContextModel().render(matrixStack, vertexConsumer, i, OverlayTexture.DEFAULT_UV, 15728640);

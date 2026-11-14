@@ -7,6 +7,7 @@ import net.additionz.block.screen.ChunkLoaderScreen;
 import net.additionz.misc.FletchingScreen;
 import net.additionz.network.AdditionClientPacket;
 import net.additionz.network.packet.ExperiencePacket;
+import net.additionz.util.VillagerModelUtil;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -35,6 +36,7 @@ public class AdditionClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         AdditionClientPacket.init();
+        VillagerModelUtil.init();
         HandledScreens.register(AdditionMain.FLETCHING, FletchingScreen::new);
         HandledScreens.register(AdditionMain.CHUNK_LOADER_SCREEN_HANDLER, ChunkLoaderScreen::new);
         BlockEntityRendererFactories.register(BlockEntityType.JUKEBOX, JukeBoxEntityRenderer::new);
