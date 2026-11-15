@@ -52,6 +52,7 @@
     "VillagerEntityMixin",
     "WanderingTraderEntityMixin",
     "WaterCreatureEntityMixin",
+    "accessor.LockableContainerBlockEntityAccess",
     "accessor.MobEntityAccess",
     "accessor.SlotAccess",
     "compat.FishingBobberEntityCompatMixin",

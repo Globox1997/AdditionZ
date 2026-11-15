@@ -3,12 +3,8 @@ package net.additionz.network;
 import net.additionz.AdditionMain;
 import net.additionz.block.entity.ChunkLoaderEntity;
 import net.additionz.block.screen.ChunkLoaderScreenHandler;
-import net.additionz.network.packet.ChunkLoaderBlockPacket;
-import net.additionz.network.packet.ChunkLoaderPacket;
-import net.additionz.network.packet.ElytraPacket;
-import net.additionz.network.packet.ExperiencePacket;
-import net.additionz.network.packet.StampedePacket;
-import net.additionz.network.packet.TotemPacket;
+import net.additionz.network.packet.*;
+import net.additionz.util.ChestHelper;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -16,6 +12,8 @@ import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.inventory.Inventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -25,20 +23,20 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.MathHelper;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 public class AdditionServerPacket {
 
     private static final int STAMPEDE_COOLDOWN = 100;
     private static final Map<UUID, Long> STAMPEDE_TIMES = new HashMap<>();
+    private static final int EMPTY_TO_CHESTS_COOLDOWN = 10;
+    private static final Map<UUID, Long> EMPTY_TO_CHESTS_TIMES = new HashMap<>();
 
     public static void init() {
         PayloadTypeRegistry.playC2S().register(StampedePacket.PACKET_ID, StampedePacket.PACKET_CODEC);
         PayloadTypeRegistry.playC2S().register(ExperiencePacket.PACKET_ID, ExperiencePacket.PACKET_CODEC);
         PayloadTypeRegistry.playC2S().register(ChunkLoaderPacket.PACKET_ID, ChunkLoaderPacket.PACKET_CODEC);
+        PayloadTypeRegistry.playC2S().register(EmptyToChestsPacket.PACKET_ID, EmptyToChestsPacket.PACKET_CODEC);
 
         PayloadTypeRegistry.playS2C().register(TotemPacket.PACKET_ID, TotemPacket.PACKET_CODEC);
         PayloadTypeRegistry.playS2C().register(ElytraPacket.PACKET_ID, ElytraPacket.PACKET_CODEC);
@@ -124,7 +122,48 @@ public class AdditionServerPacket {
                 }
             });
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> STAMPEDE_TIMES.remove(handler.getPlayer().getUuid()));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            STAMPEDE_TIMES.remove(handler.getPlayer().getUuid());
+            EMPTY_TO_CHESTS_TIMES.remove(handler.getPlayer().getUuid());
+        });
+        ServerPlayNetworking.registerGlobalReceiver(EmptyToChestsPacket.PACKET_ID, (payload, context) -> {
+            context.server().execute(() -> {
+                ServerPlayerEntity player = context.player();
+                if (!AdditionMain.CONFIG.emptyToChestsButton || player.isSpectator() || !player.isAlive()) {
+                    return;
+                }
+                int ticks = context.server().getTicks();
+                Long lastEmptyToChestsTicks = EMPTY_TO_CHESTS_TIMES.get(player.getUuid());
+                if (lastEmptyToChestsTicks != null && ticks - lastEmptyToChestsTicks < EMPTY_TO_CHESTS_COOLDOWN) {
+                    return;
+                }
+                EMPTY_TO_CHESTS_TIMES.put(player.getUuid(), (long) ticks);
+
+                List<Inventory> inventoryList = ChestHelper.getEmptyToChestsInventories(player);
+                if (inventoryList.isEmpty()) {
+                    return;
+                }
+                PlayerInventory playerInventory = player.getInventory();
+                for (int i = 9; i < 36; i++) {
+                    ItemStack stack = playerInventory.getStack(i);
+                    if (stack.isEmpty()) {
+                        continue;
+                    }
+                    for (Inventory inventory : inventoryList) {
+                        if (inventory.containsAny(otherStack -> otherStack.isOf(stack.getItem()))) {
+                            ChestHelper.insertStack(inventory, stack);
+                            if (stack.isEmpty()) {
+                                break;
+                            }
+                        }
+                    }
+                    if (stack.isEmpty()) {
+                        playerInventory.setStack(i, ItemStack.EMPTY);
+                    }
+                }
+                playerInventory.markDirty();
+            });
+        });
     }
 
     private static int getEnchantmentLevel(ItemStack stack, Identifier enchantmentId) {

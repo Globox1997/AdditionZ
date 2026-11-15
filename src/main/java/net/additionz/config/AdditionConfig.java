@@ -115,6 +115,14 @@ public class AdditionConfig implements ConfigData, ConfigSync {
     public double maxReputationDiscount = 0.2D;
     public int maxReputation = 25;
 
+    public boolean emptyToChestsButton = true;
+    @ConfigSync.ClientOnly
+    public int emptyToChestsButtonX = 162;
+    @ConfigSync.ClientOnly
+    public int emptyToChestsButtonY = 70;
+    @Comment("Max 32")
+    public int emptyToChestsRange = 12;
+
     @Comment("Mobs like animals get spawned with a higher chance in a group")
     public boolean passive_entity_group_spawn = true;
     @Comment("Exclude entities e.g.: minecraft:villager")

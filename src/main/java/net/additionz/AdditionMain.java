@@ -83,6 +83,7 @@ public class AdditionMain implements ModInitializer {
 
     public static final TagKey<Block> PATH_BLOCKS = TagKey.of(RegistryKeys.BLOCK, identifierOf("path_blocks"));
     public static final TagKey<Block> EAGLE_EYED_ORES = TagKey.of(RegistryKeys.BLOCK, identifierOf("eagle_eyed_ores"));
+    public static final TagKey<Block> EMPTY_TO_CHESTS = TagKey.of(RegistryKeys.BLOCK, identifierOf("empty_to_chests"));
     public static final TagKey<Item> SPYGLASSES = TagKey.of(RegistryKeys.ITEM, Identifier.of("minecraft", "spyglasses"));
 
     public static final Identifier BLOCK_PIERCE = identifierOf("block_pierce");

@@ -64,6 +64,10 @@
     "text.autoconfig.additionz.option.extraVillagerOfTheHeroDiscount": "Extra HOTV Discount",
     "text.autoconfig.additionz.option.maxReputationDiscount": "Max Reputation Discount",
     "text.autoconfig.additionz.option.maxReputation": "Max Reputation",
+    "text.autoconfig.additionz.option.emptyToChestsButton": "Empty to Chests Button",
+    "text.autoconfig.additionz.option.emptyToChestsButtonX": "Empty to Chests Button Pos X",
+    "text.autoconfig.additionz.option.emptyToChestsButtonY": "Empty to Chests Button Pos Y",
+    "text.autoconfig.additionz.option.emptyToChestsRange": "Empty to Chests Range",
 
     "text.autoconfig.additionz.option.passive_entity_group_spawn": "Passive Entity Group Spawn",
     "text.autoconfig.additionz.option.passive_entity_group_spawn_exclude": "Passive Entity Group Spawn Exclude",
@@ -98,6 +102,8 @@
     "container.fletching": "Fletching Table",
     "container.chunk_loader": "Chunk Loader",
 
+    "screen.additionz.empty_to_chests": "Empty To Chests",
+
     "text.additionz.component": "Component:",
     "text.additionz.keybind_search": "Search Key Binds",
     "text.additionz.keybind_search.hint": "Search...",
@@ -108,6 +114,7 @@
     "tag.item.minecraft.spyglasses": "Spyglasses",
     "tag.block.additionz.path_blocks": "Path Blocks",
     "tag.block.additionz.eagle_eyed_ores": "Eagle Eyed Ores",
+    "tag.block.additionz.empty_to_chests": "Empty To Chests",
 
     "attribute.name.generic.range_attack_damage": "Range Attack Damage"
 }
