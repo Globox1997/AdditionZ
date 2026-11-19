@@ -3,6 +3,7 @@
 - Keybinds search bar
 - Fresh Animations compat for female villagers
 - Empty to chests button
+- Chainmail lining
 ### Fixed:
 - 
 ### Changed:

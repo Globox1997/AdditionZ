@@ -37,6 +37,18 @@ public class AdditionConfig implements ConfigData, ConfigSync {
     public float evoker_use_totem_chance = 0.1F;
     public boolean not_look_at_invisible = true;
     public boolean chainmail_spike_protection = true;
+    @Comment("Wear chainmail armor below regular armor")
+    public boolean chainmail_lining = true;
+    @Comment("0.5 = half of the chainmail armor")
+    public double chainmail_lining_armor_share = 0.5D;
+    @Comment("0.25 = 25% chance per durability point that the lining takes damage too")
+    public float chainmail_lining_durability_share = 0.25F;
+    @Comment("Lined armor protects against spikes like chainmail")
+    public boolean chainmail_lining_spike_protection = true;
+    @Comment("0.05 = 5% less projectile damage per lined armor piece")
+    public float chainmail_lining_projectile_reduction = 0.05F;
+    @Comment("0.025 = 2.5% chance per lined armor piece to block a projectile completely")
+    public float chainmail_lining_projectile_block_chance = 0.025F;
     public float charged_creeper_spawn_chance = 0.005F;
     public boolean creeper_on_fire = true;
     public boolean fast_oxidization = true;

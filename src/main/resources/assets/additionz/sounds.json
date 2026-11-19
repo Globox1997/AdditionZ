@@ -1,0 +1,10 @@
+{
+  "chainmail_lining_hit": {
+    "sounds": [
+      "additionz:chainmail_lining/hit_1",
+      "additionz:chainmail_lining/hit_2",
+      "additionz:chainmail_lining/hit_3",
+      "additionz:chainmail_lining/hit_4"
+    ]
+  }
+}

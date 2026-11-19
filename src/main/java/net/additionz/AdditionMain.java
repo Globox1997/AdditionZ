@@ -10,6 +10,7 @@ import net.additionz.data.ExperienceLoader;
 import net.additionz.data.TradeOfferLoader;
 import net.additionz.item.TeleportPotion;
 import net.additionz.item.TeleportScrollItem;
+import net.additionz.misc.ChainmailLiningRecipe;
 import net.additionz.misc.FletchingRecipe;
 import net.additionz.misc.FletchingScreenHandler;
 import net.additionz.network.AdditionServerPacket;
@@ -30,6 +31,7 @@ import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.block.piston.PistonBehavior;
+import net.minecraft.component.ComponentType;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
@@ -44,6 +46,7 @@ import net.minecraft.loot.entry.ItemEntry;
 import net.minecraft.loot.provider.number.BinomialLootNumberProvider;
 import net.minecraft.recipe.RecipeSerializer;
 import net.minecraft.recipe.RecipeType;
+import net.minecraft.recipe.SpecialRecipeSerializer;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
@@ -54,6 +57,7 @@ import net.minecraft.resource.ResourceType;
 import net.minecraft.resource.featuretoggle.FeatureFlags;
 import net.minecraft.screen.ScreenHandlerType;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.sound.SoundEvent;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Rarity;
 import net.minecraft.util.math.Direction;
@@ -69,6 +73,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.function.UnaryOperator;
 
 public class AdditionMain implements ModInitializer {
 
@@ -98,6 +103,8 @@ public class AdditionMain implements ModInitializer {
     public static final Identifier INACCURACY_CURSE = identifierOf("inaccuracy_curse");
     public static final RegistryKey<Enchantment> INACCURACY_CURSE_ENCHANTMENT = RegistryKey.of(RegistryKeys.ENCHANTMENT, INACCURACY_CURSE);
 
+    public static final ComponentType<ItemStack> CHAINMAIL_LINING = registerComponent("chainmail_lining", builder -> builder.codec(ItemStack.CODEC).packetCodec(ItemStack.PACKET_CODEC));
+
     public static final Item TOTEM_OF_NON_BREAKING = new Item(new Item.Settings().maxCount(1).rarity(Rarity.UNCOMMON));
     public static final Item TELEPORT_SCROLL = new TeleportScrollItem(new Item.Settings().maxCount(16));
     public static final Item TELEPORT_POTION = new TeleportPotion(new Item.Settings().maxCount(16));
@@ -111,10 +118,14 @@ public class AdditionMain implements ModInitializer {
 
     public static final RecipeType<FletchingRecipe> FLETCHING_RECIPE = RecipeType.register("fletching");
     public static final RecipeSerializer<FletchingRecipe> FLETCHING_SERIALIZER = RecipeSerializer.register("fletching", new FletchingRecipe.Serializer());
+    public static final RecipeSerializer<ChainmailLiningRecipe> CHAINMAIL_LINING_SERIALIZER = Registry.register(Registries.RECIPE_SERIALIZER, identifierOf("crafting_special_chainmail_lining"),
+            new SpecialRecipeSerializer<>(ChainmailLiningRecipe::new));
     public static ScreenHandlerType<FletchingScreenHandler> FLETCHING = new ScreenHandlerType<>(FletchingScreenHandler::new, FeatureFlags.VANILLA_FEATURES);
 
     public static final RegistryEntry<EntityAttribute> GENERIC_RANGE_ATTACK_DAMAGE = Registry.registerReference(Registries.ATTRIBUTE, Identifier.ofVanilla("generic.range_attack_damage"),
             new ClampedEntityAttribute("attribute.name.generic.range_attack_damage", 2.0, 0.0, 2048.0));
+
+    public static SoundEvent CHAINMAIL_LINING_HIT_EVENT = Registry.register(Registries.SOUND_EVENT, identifierOf("chainmail_lining_hit"), SoundEvent.of(identifierOf("chainmail_lining_hit")));
 
     public static final Identifier AGE_INFO = identifierOf("age_info");
 
@@ -229,6 +240,10 @@ public class AdditionMain implements ModInitializer {
 
         }
         return false;
+    }
+
+    private static <T> ComponentType<T> registerComponent(String id, UnaryOperator<ComponentType.Builder<T>> builderOperator) {
+        return Registry.register(Registries.DATA_COMPONENT_TYPE, identifierOf(id), builderOperator.apply(ComponentType.builder()).build());
     }
 
     private record SimpleTradeFactory(TradeOffer offer) implements TradeOffers.Factory {

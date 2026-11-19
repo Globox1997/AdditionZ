@@ -1,10 +1,12 @@
 package net.additionz.mixin;
 
+import com.llamalad7.mixinextras.sugar.Local;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.additionz.AdditionMain;
 import net.additionz.access.AttackTimeAccess;
 import net.additionz.access.PassiveAgeAccess;
 import net.additionz.mixin.accessor.MobEntityAccess;
+import net.additionz.util.ChainmailUtil;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.enchantment.Enchantments;
@@ -20,7 +22,6 @@ import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.passive.PassiveEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
 import net.minecraft.loot.LootTable;
 import net.minecraft.loot.context.LootContextParameterSet;
 import net.minecraft.registry.RegistryKey;
@@ -57,6 +58,22 @@ public abstract class LivingEntityMixin extends Entity implements AttackTimeAcce
         super(type, world);
     }
 
+    @Inject(method = "damage", at = @At("HEAD"), cancellable = true)
+    private void damageBlockProjectileMixin(DamageSource source, float amount, CallbackInfoReturnable<Boolean> info) {
+        if (!this.getWorld().isClient() && source.isIn(DamageTypeTags.IS_PROJECTILE) && !this.isInvulnerableTo(source) && ((LivingEntity) (Object) this).isAlive()
+                && ChainmailUtil.tryBlockProjectile((LivingEntity) (Object) this)) {
+            info.setReturnValue(false);
+        }
+    }
+
+    @ModifyVariable(method = "damage", at = @At("HEAD"), argsOnly = true)
+    private float damageReduceProjectileMixin(float amount, @Local(argsOnly = true) DamageSource source) {
+        if (!this.getWorld().isClient() && source.isIn(DamageTypeTags.IS_PROJECTILE)) {
+            return amount * ChainmailUtil.getProjectileDamageMultiplier((LivingEntity) (Object) this);
+        }
+        return amount;
+    }
+
     @Inject(method = "damage", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/LivingEntity;damageShield(F)V"))
     private void damageMixin(DamageSource source, float amount, CallbackInfoReturnable<Boolean> info) {
         if (!source.isIn(DamageTypeTags.IS_PROJECTILE) && amount > 1.0f && source.getSource() != null && source.getSource() instanceof LivingEntity
@@ -71,10 +88,15 @@ public abstract class LivingEntityMixin extends Entity implements AttackTimeAcce
     @Inject(method = "damage", at = @At(value = "FIELD", target = "Lnet/minecraft/entity/LivingEntity;despawnCounter:I", ordinal = 0), cancellable = true)
     private void damageSpikeMixin(DamageSource source, float amount, CallbackInfoReturnable<Boolean> info) {
         if (AdditionMain.CONFIG.chainmail_spike_protection && (source.equals(this.getDamageSources().cactus()) || source.equals(this.getDamageSources().sweetBerryBush()))
-                && (Object) this instanceof LivingEntity LivingEntity
-                && (LivingEntity.getEquippedStack(EquipmentSlot.HEAD).isOf(Items.CHAINMAIL_HELMET) || LivingEntity.getEquippedStack(EquipmentSlot.CHEST).isOf(Items.CHAINMAIL_CHESTPLATE)
-                || LivingEntity.getEquippedStack(EquipmentSlot.LEGS).isOf(Items.CHAINMAIL_LEGGINGS) || LivingEntity.getEquippedStack(EquipmentSlot.FEET).isOf(Items.CHAINMAIL_BOOTS))) {
+                && ChainmailUtil.wearsChainmail((LivingEntity) (Object) this)) {
             info.setReturnValue(false);
+        }
+    }
+
+    @Inject(method = "damageEquipment", at = @At(value = "INVOKE", target = "Lnet/minecraft/item/ItemStack;damage(ILnet/minecraft/entity/LivingEntity;Lnet/minecraft/entity/EquipmentSlot;)V"))
+    private void damageEquipmentMixin(DamageSource source, float amount, EquipmentSlot[] slots, CallbackInfo info, @Local ItemStack itemStack) {
+        if (!((Object) this instanceof PlayerEntity playerEntity && playerEntity.isInCreativeMode())) {
+            ChainmailUtil.damageLining((LivingEntity) (Object) this, itemStack, (int) Math.max(1.0F, amount / 4.0F));
         }
     }
 
