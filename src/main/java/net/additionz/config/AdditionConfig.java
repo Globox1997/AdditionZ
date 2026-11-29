@@ -71,6 +71,8 @@ public class AdditionConfig implements ConfigData, ConfigSync {
     public boolean villager_needs_space = true;
     @Comment("0 = disabled")
     public int max_iron_golem_villager_spawn = 0;
+    @Comment("Iron golems summoned by villagers drop iron")
+    public boolean villager_golem_drops_iron = false;
     public boolean path_block_under_gates = true;
     public boolean shovel_undo_farmland = true;
     @Comment("If top is banner, player has to wear shield with same pattern")

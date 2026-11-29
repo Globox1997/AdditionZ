@@ -7,4 +7,4 @@
 ### Fixed:
 - 
 ### Changed:
-- 
+- Iron golems summoned by villagers don't drop iron anymore

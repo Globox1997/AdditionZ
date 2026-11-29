@@ -1,6 +1,8 @@
 package net.additionz.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.additionz.AdditionMain;
+import net.additionz.access.IronGolemAccess;
 import net.additionz.access.VillagerAccess;
 import net.additionz.data.TradeOfferLoader;
 import net.additionz.util.ExperienceUtil;
@@ -9,6 +11,7 @@ import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.entity.passive.IronGolemEntity;
 import net.minecraft.entity.passive.MerchantEntity;
 import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.entity.player.PlayerEntity;
@@ -41,6 +44,7 @@ import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 @Mixin(VillagerEntity.class)
 public abstract class VillagerEntityMixin extends MerchantEntity implements VillagerAccess {
@@ -131,6 +135,12 @@ public abstract class VillagerEntityMixin extends MerchantEntity implements Vill
         } else {
             ironGolemCount++;
         }
+    }
+
+    @ModifyExpressionValue(method = "summonGolem", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/LargeEntitySpawnHelper;trySpawnAt(Lnet/minecraft/entity/EntityType;Lnet/minecraft/entity/SpawnReason;Lnet/minecraft/server/world/ServerWorld;Lnet/minecraft/util/math/BlockPos;IIILnet/minecraft/entity/LargeEntitySpawnHelper$Requirements;)Ljava/util/Optional;"))
+    private Optional<IronGolemEntity> summonGolemMarkMixin(Optional<IronGolemEntity> golem) {
+        golem.ifPresent(ironGolemEntity -> ((IronGolemAccess) ironGolemEntity).setSummonedByVillager(true));
+        return golem;
     }
 
     @Inject(method = "initDataTracker", at = @At("TAIL"))

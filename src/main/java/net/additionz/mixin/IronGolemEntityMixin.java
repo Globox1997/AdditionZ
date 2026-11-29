@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import net.additionz.AdditionMain;
 import net.additionz.access.AttackTimeAccess;
+import net.additionz.access.IronGolemAccess;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.ai.goal.ActiveTargetGoal;
@@ -28,15 +29,24 @@ import net.minecraft.entity.mob.PathAwareEntity;
 import net.minecraft.entity.passive.GolemEntity;
 import net.minecraft.entity.passive.IronGolemEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.loot.LootTable;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.world.World;
 
 @Mixin(IronGolemEntity.class)
-public abstract class IronGolemEntityMixin extends GolemEntity {
+public abstract class IronGolemEntityMixin extends GolemEntity implements IronGolemAccess {
+
+    @Unique
+    private static final RegistryKey<LootTable> VILLAGER_IRON_GOLEM_LOOT_TABLE = RegistryKey.of(RegistryKeys.LOOT_TABLE, AdditionMain.identifierOf("entities/villager_iron_golem"));
 
     @Unique
     private int repairedAngryTick = 0;
+    @Unique
+    private boolean summonedByVillager = false;
 
     public IronGolemEntityMixin(EntityType<? extends GolemEntity> entityType, World world) {
         super(entityType, world);
@@ -47,6 +57,34 @@ public abstract class IronGolemEntityMixin extends GolemEntity {
     @Shadow
     @Nullable
     private UUID angryAt;
+
+    @Inject(method = "writeCustomDataToNbt", at = @At("TAIL"))
+    private void writeCustomDataToNbtMixin(NbtCompound nbt, CallbackInfo info) {
+        nbt.putBoolean("SummonedByVillager", this.summonedByVillager);
+    }
+
+    @Inject(method = "readCustomDataFromNbt", at = @At("TAIL"))
+    private void readCustomDataFromNbtMixin(NbtCompound nbt, CallbackInfo info) {
+        this.summonedByVillager = nbt.getBoolean("SummonedByVillager");
+    }
+
+    @Override
+    protected RegistryKey<LootTable> getLootTableId() {
+        if (this.summonedByVillager && !AdditionMain.CONFIG.villager_golem_drops_iron) {
+            return VILLAGER_IRON_GOLEM_LOOT_TABLE;
+        }
+        return super.getLootTableId();
+    }
+
+    @Override
+    public void setSummonedByVillager(boolean summonedByVillager) {
+        this.summonedByVillager = summonedByVillager;
+    }
+
+    @Override
+    public boolean isSummonedByVillager() {
+        return this.summonedByVillager;
+    }
 
     @Redirect(method = "initGoals", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/ai/goal/GoalSelector;add(ILnet/minecraft/entity/ai/goal/Goal;)V", ordinal = 0))
     private void initGoalsMixin(GoalSelector goalSelector, int priority, Goal goal) {
