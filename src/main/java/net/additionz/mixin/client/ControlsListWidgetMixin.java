@@ -4,11 +4,11 @@ import net.additionz.access.ControlsListAccess;
 import net.additionz.mixin.accessor.KeyBindingEntryAccess;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.option.ControlsListWidget;
-import net.minecraft.client.gui.widget.ElementListWidget;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.resource.language.I18n;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.ContainerObjectSelectionList;
+import net.minecraft.client.gui.screens.options.controls.KeyBindsList;
+import net.minecraft.client.resources.language.I18n;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 
@@ -17,16 +17,16 @@ import java.util.List;
 import java.util.Locale;
 
 @Environment(EnvType.CLIENT)
-@Mixin(ControlsListWidget.class)
-public abstract class ControlsListWidgetMixin extends ElementListWidget<ControlsListWidget.Entry> implements ControlsListAccess {
+@Mixin(KeyBindsList.class)
+public abstract class ControlsListWidgetMixin extends ContainerObjectSelectionList<KeyBindsList.Entry> implements ControlsListAccess {
 
     @Unique
     private static final String CONFLICT_FILTER = "!conflict";
 
     @Unique
-    private final List<ControlsListWidget.Entry> allEntries = new ArrayList<>();
+    private final List<KeyBindsList.Entry> allEntries = new ArrayList<>();
 
-    public ControlsListWidgetMixin(MinecraftClient client, int width, int height, int y, int itemHeight) {
+    public ControlsListWidgetMixin(Minecraft client, int width, int height, int y, int itemHeight) {
         super(client, width, height, y, itemHeight);
     }
 
@@ -36,13 +36,13 @@ public abstract class ControlsListWidgetMixin extends ElementListWidget<Controls
             this.allEntries.addAll(this.children());
         }
         String query = search.trim().toLowerCase(Locale.ROOT);
-        List<ControlsListWidget.Entry> filteredEntries = new ArrayList<>();
-        ControlsListWidget.Entry categoryEntry = null;
+        List<KeyBindsList.Entry> filteredEntries = new ArrayList<>();
+        KeyBindsList.Entry categoryEntry = null;
 
-        for (ControlsListWidget.Entry entry : this.allEntries) {
-            if (entry instanceof ControlsListWidget.CategoryEntry) {
+        for (KeyBindsList.Entry entry : this.allEntries) {
+            if (entry instanceof KeyBindsList.CategoryEntry) {
                 categoryEntry = entry;
-            } else if (entry instanceof ControlsListWidget.KeyBindingEntry && matchesSearch(((KeyBindingEntryAccess) entry).getBinding(), query)) {
+            } else if (entry instanceof KeyBindsList.KeyEntry && matchesSearch(((KeyBindingEntryAccess) entry).getBinding(), query)) {
                 if (categoryEntry != null) {
                     filteredEntries.add(categoryEntry);
                     categoryEntry = null;
@@ -52,16 +52,16 @@ public abstract class ControlsListWidgetMixin extends ElementListWidget<Controls
         }
         this.replaceEntries(filteredEntries);
         this.setScrollAmount(0.0D);
-        ((ControlsListWidget) (Object) this).update();
+        ((KeyBindsList) (Object) this).resetMappingAndUpdateButtons();
     }
 
     @Unique
-    private static boolean hasConflict(KeyBinding keyBinding) {
+    private static boolean hasConflict(KeyMapping keyBinding) {
         if (keyBinding.isUnbound()) {
             return false;
         }
-        for (KeyBinding otherKeyBinding : MinecraftClient.getInstance().options.allKeys) {
-            if (otherKeyBinding != keyBinding && keyBinding.equals(otherKeyBinding)) {
+        for (KeyMapping otherKeyBinding : Minecraft.getInstance().options.keyMappings) {
+            if (otherKeyBinding != keyBinding && keyBinding.same(otherKeyBinding)) {
                 return true;
             }
         }
@@ -69,14 +69,14 @@ public abstract class ControlsListWidgetMixin extends ElementListWidget<Controls
     }
 
     @Unique
-    private static boolean matchesSearch(KeyBinding keyBinding, String query) {
+    private static boolean matchesSearch(KeyMapping keyBinding, String query) {
         if (query.isEmpty()) {
             return true;
         }
         if (query.equals(CONFLICT_FILTER)) {
             return hasConflict(keyBinding);
         }
-        return I18n.translate(keyBinding.getTranslationKey()).toLowerCase(Locale.ROOT).contains(query) || I18n.translate(keyBinding.getCategory()).toLowerCase(Locale.ROOT).contains(query)
-                || keyBinding.getBoundKeyLocalizedText().getString().toLowerCase(Locale.ROOT).contains(query);
+        return I18n.get(keyBinding.getName()).toLowerCase(Locale.ROOT).contains(query) || I18n.get(keyBinding.getCategory()).toLowerCase(Locale.ROOT).contains(query)
+                || keyBinding.getTranslatedKeyMessage().getString().toLowerCase(Locale.ROOT).contains(query);
     }
 }

@@ -9,7 +9,7 @@ import dev.emi.trinkets.TrinketScreenManager;
 import net.additionz.AdditionMain;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphics;
 
 @Environment(EnvType.CLIENT)
 @Mixin(TrinketScreenManager.class)
@@ -23,14 +23,14 @@ public class TrinketScreenManagerMixin {
     }
 
     @Inject(method = "drawActiveGroup", at = @At("HEAD"), cancellable = true, remap = false)
-    private static void drawActiveGroupMixin(DrawContext context, CallbackInfo info) {
+    private static void drawActiveGroupMixin(GuiGraphics context, CallbackInfo info) {
         if (AdditionMain.CONFIG.trinket_slot_arrangement) {
             info.cancel();
         }
     }
 
     @Inject(method = "drawExtraGroups", at = @At("HEAD"), cancellable = true, remap = false)
-    private static void drawExtraGroupsMixin(DrawContext context, CallbackInfo info) {
+    private static void drawExtraGroupsMixin(GuiGraphics context, CallbackInfo info) {
         if (AdditionMain.CONFIG.trinket_slot_arrangement) {
             info.cancel();
         }

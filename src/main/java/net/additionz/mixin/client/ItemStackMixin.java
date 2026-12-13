@@ -15,32 +15,32 @@ import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 import net.additionz.AdditionMain;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.component.ComponentType;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.registry.Registries;
-import net.minecraft.text.Text;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 
 @Environment(EnvType.CLIENT)
 @Mixin(ItemStack.class)
 public class ItemStackMixin {
 
-    @Inject(method = "getTooltip", at = @At(value = "TAIL"), locals = LocalCapture.CAPTURE_FAILSOFT)
-    private void getTooltipMixin(Item.TooltipContext context, @Nullable PlayerEntity player, TooltipType type, CallbackInfoReturnable<List<Text>> info, List<Text> list) {
+    @Inject(method = "getTooltipLines", at = @At(value = "TAIL"), locals = LocalCapture.CAPTURE_FAILSOFT)
+    private void getTooltipMixin(Item.TooltipContext context, @Nullable Player player, TooltipFlag type, CallbackInfoReturnable<List<Component>> info, List<Component> list) {
         if (AdditionMain.CONFIG.show_component_tooltip) {
             ItemStack stack = (ItemStack) (Object) this;
-            if (stack != null && !stack.getComponentChanges().isEmpty()) {
-                list.add(Text.translatable("text.additionz.component"));
+            if (stack != null && !stack.getComponentsPatch().isEmpty()) {
+                list.add(Component.translatable("text.additionz.component"));
 
-                for (Entry<ComponentType<?>, Optional<?>> entry : stack.getComponentChanges().entrySet()) {
+                for (Entry<DataComponentType<?>, Optional<?>> entry : stack.getComponentsPatch().entrySet()) {
                     if (entry.getValue().isEmpty()) {
                         continue;
                     }
 
-                    list.add(Text.of(Util.registryValueToString(Registries.DATA_COMPONENT_TYPE, entry.getKey())));
+                    list.add(Component.nullToEmpty(Util.getRegisteredName(BuiltInRegistries.DATA_COMPONENT_TYPE, entry.getKey())));
                 }
             }
         }

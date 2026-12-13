@@ -1,6 +1,6 @@
 package net.additionz.access;
 
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.item.ItemStack;
 
 public interface StuckArrowAccess {
 

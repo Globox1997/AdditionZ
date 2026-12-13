@@ -8,21 +8,20 @@ import net.additionz.util.ChestHelper;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.MathHelper;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.level.ChunkPos;
 import java.util.*;
 
 public class AdditionServerPacket {
@@ -46,31 +45,31 @@ public class AdditionServerPacket {
             int entityId = payload.entityId();
             boolean offhand = payload.offhand();
             context.server().execute(() -> {
-                ServerPlayerEntity player = context.player();
+                ServerPlayer player = context.player();
                 if (!AdditionMain.CONFIG.stampede_enchantment) {
                     return;
                 }
-                ItemStack shieldStack = offhand ? player.getOffHandStack() : player.getMainHandStack();
+                ItemStack shieldStack = offhand ? player.getOffhandItem() : player.getMainHandItem();
                 int enchantmentLevel = getEnchantmentLevel(shieldStack, AdditionMain.STAMPEDE);
                 if (enchantmentLevel <= 0) {
                     return;
                 }
-                if (!(player.getWorld().getEntityById(entityId) instanceof LivingEntity livingEntity) || livingEntity == player || !livingEntity.isAlive()
+                if (!(player.level().getEntity(entityId) instanceof LivingEntity livingEntity) || livingEntity == player || !livingEntity.isAlive()
                         || !player.canInteractWithEntity(livingEntity, 2.0D)) {
                     return;
                 }
-                long time = player.getWorld().getTime();
-                Long lastStampedeTime = STAMPEDE_TIMES.get(player.getUuid());
+                long time = player.level().getGameTime();
+                Long lastStampedeTime = STAMPEDE_TIMES.get(player.getUUID());
                 if (lastStampedeTime != null && lastStampedeTime != time && time - lastStampedeTime < STAMPEDE_COOLDOWN) {
                     return;
                 }
-                STAMPEDE_TIMES.put(player.getUuid(), time);
+                STAMPEDE_TIMES.put(player.getUUID(), time);
 
-                if (livingEntity.damage(player.getDamageSources().playerAttack(player), (float) enchantmentLevel * 2.0F)) {
-                    livingEntity.takeKnockback((float) enchantmentLevel * 0.5f, MathHelper.sin(player.getYaw() * ((float) Math.PI / 180)),
-                            -MathHelper.cos(player.getYaw() * ((float) Math.PI / 180)));
+                if (livingEntity.hurt(player.damageSources().playerAttack(player), (float) enchantmentLevel * 2.0F)) {
+                    livingEntity.knockback((float) enchantmentLevel * 0.5f, Mth.sin(player.getYRot() * ((float) Math.PI / 180)),
+                            -Mth.cos(player.getYRot() * ((float) Math.PI / 180)));
                     if (!player.isCreative()) {
-                        shieldStack.damage(1, player, offhand ? EquipmentSlot.OFFHAND : EquipmentSlot.MAINHAND);
+                        shieldStack.hurtAndBreak(1, player, offhand ? EquipmentSlot.OFFHAND : EquipmentSlot.MAINHAND);
                     }
                 }
             });
@@ -78,12 +77,12 @@ public class AdditionServerPacket {
         ServerPlayNetworking.registerGlobalReceiver(ExperiencePacket.PACKET_ID, (payload, context) -> {
             int amount = payload.amount();
             context.server().execute(() -> {
-                ServerPlayerEntity player = context.player();
-                if (amount <= 0 || !AdditionMain.CONFIG.eagle_eyed_enchantment || !player.isUsingSpyglass() || getEnchantmentLevel(player.getActiveItem(), AdditionMain.EAGLE_EYED) <= 0) {
+                ServerPlayer player = context.player();
+                if (amount <= 0 || !AdditionMain.CONFIG.eagle_eyed_enchantment || !player.isScoping() || getEnchantmentLevel(player.getUseItem(), AdditionMain.EAGLE_EYED) <= 0) {
                     return;
                 }
                 if (!player.isCreative() && player.experienceLevel > 0) {
-                    player.addExperience(-Math.min(amount, 1));
+                    player.giveExperiencePoints(-Math.min(amount, 1));
                 }
             });
         });
@@ -92,18 +91,18 @@ public class AdditionServerPacket {
             int chunkId = payload.chunkId();
             boolean enableChunkLoading = payload.enableChunkLoading();
             context.server().execute(() -> {
-                ServerPlayerEntity player = context.player();
+                ServerPlayer player = context.player();
                 if (chunkId < 0 || chunkId > 8) {
                     return;
                 }
-                if (!(player.currentScreenHandler instanceof ChunkLoaderScreenHandler chunkLoaderScreenHandler) || !chunkLoaderScreenHandler.canUse(player)) {
+                if (!(player.containerMenu instanceof ChunkLoaderScreenHandler chunkLoaderScreenHandler) || !chunkLoaderScreenHandler.stillValid(player)) {
                     return;
                 }
                 ChunkLoaderEntity chunkLoaderEntity = chunkLoaderScreenHandler.getChunkLoaderEntity();
-                if (chunkLoaderEntity == null || chunkLoaderEntity.isRemoved() || !chunkLoaderEntity.getPos().equals(pos) || !chunkLoaderEntity.canAccess(player)) {
+                if (chunkLoaderEntity == null || chunkLoaderEntity.isRemoved() || !chunkLoaderEntity.getBlockPos().equals(pos) || !chunkLoaderEntity.canAccess(player)) {
                     return;
                 }
-                ServerWorld serverWorld = player.getServerWorld();
+                ServerLevel serverWorld = player.serverLevel();
                 ChunkPos chunkPos = ChunkLoaderEntity.getChunkLoaderChunkPos(pos, chunkId);
 
                 if (enableChunkLoading) {
@@ -123,34 +122,34 @@ public class AdditionServerPacket {
             });
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            STAMPEDE_TIMES.remove(handler.getPlayer().getUuid());
-            EMPTY_TO_CHESTS_TIMES.remove(handler.getPlayer().getUuid());
+            STAMPEDE_TIMES.remove(handler.getPlayer().getUUID());
+            EMPTY_TO_CHESTS_TIMES.remove(handler.getPlayer().getUUID());
         });
         ServerPlayNetworking.registerGlobalReceiver(EmptyToChestsPacket.PACKET_ID, (payload, context) -> {
             context.server().execute(() -> {
-                ServerPlayerEntity player = context.player();
+                ServerPlayer player = context.player();
                 if (!AdditionMain.CONFIG.emptyToChestsButton || player.isSpectator() || !player.isAlive()) {
                     return;
                 }
-                int ticks = context.server().getTicks();
-                Long lastEmptyToChestsTicks = EMPTY_TO_CHESTS_TIMES.get(player.getUuid());
+                int ticks = context.server().getTickCount();
+                Long lastEmptyToChestsTicks = EMPTY_TO_CHESTS_TIMES.get(player.getUUID());
                 if (lastEmptyToChestsTicks != null && ticks - lastEmptyToChestsTicks < EMPTY_TO_CHESTS_COOLDOWN) {
                     return;
                 }
-                EMPTY_TO_CHESTS_TIMES.put(player.getUuid(), (long) ticks);
+                EMPTY_TO_CHESTS_TIMES.put(player.getUUID(), (long) ticks);
 
-                List<Inventory> inventoryList = ChestHelper.getEmptyToChestsInventories(player);
+                List<Container> inventoryList = ChestHelper.getEmptyToChestsInventories(player);
                 if (inventoryList.isEmpty()) {
                     return;
                 }
-                PlayerInventory playerInventory = player.getInventory();
+                Inventory playerInventory = player.getInventory();
                 for (int i = 9; i < 36; i++) {
-                    ItemStack stack = playerInventory.getStack(i);
+                    ItemStack stack = playerInventory.getItem(i);
                     if (stack.isEmpty()) {
                         continue;
                     }
-                    for (Inventory inventory : inventoryList) {
-                        if (inventory.containsAny(otherStack -> otherStack.isOf(stack.getItem()))) {
+                    for (Container inventory : inventoryList) {
+                        if (inventory.hasAnyMatching(otherStack -> otherStack.is(stack.getItem()))) {
                             ChestHelper.insertStack(inventory, stack);
                             if (stack.isEmpty()) {
                                 break;
@@ -158,16 +157,16 @@ public class AdditionServerPacket {
                         }
                     }
                     if (stack.isEmpty()) {
-                        playerInventory.setStack(i, ItemStack.EMPTY);
+                        playerInventory.setItem(i, ItemStack.EMPTY);
                     }
                 }
-                playerInventory.markDirty();
+                playerInventory.setChanged();
             });
         });
     }
 
-    private static int getEnchantmentLevel(ItemStack stack, Identifier enchantmentId) {
-        Optional<RegistryEntry<Enchantment>> optional = stack.getEnchantments().getEnchantments().stream().filter(entry -> entry.matchesId(enchantmentId)).findFirst();
-        return optional.map(entry -> EnchantmentHelper.getLevel(entry, stack)).orElse(0);
+    private static int getEnchantmentLevel(ItemStack stack, ResourceLocation enchantmentId) {
+        Optional<Holder<Enchantment>> optional = stack.getEnchantments().keySet().stream().filter(entry -> entry.is(enchantmentId)).findFirst();
+        return optional.map(entry -> EnchantmentHelper.getItemEnchantmentLevel(entry, stack)).orElse(0);
     }
 }

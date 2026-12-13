@@ -7,17 +7,17 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 import net.additionz.AdditionMain;
-import net.minecraft.block.Blocks;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.recipe.Ingredient;
-import net.minecraft.recipe.Recipe;
-import net.minecraft.recipe.RecipeSerializer;
-import net.minecraft.recipe.RecipeType;
-import net.minecraft.registry.RegistryWrapper.WrapperLookup;
-import net.minecraft.util.collection.DefaultedList;
-import net.minecraft.world.World;
+import net.minecraft.core.HolderLookup.Provider;
+import net.minecraft.core.NonNullList;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 
 public class FletchingRecipe implements Recipe<FletchingRecipeInput> {
 
@@ -36,32 +36,32 @@ public class FletchingRecipe implements Recipe<FletchingRecipeInput> {
     }
 
     @Override
-    public boolean fits(int width, int height) {
+    public boolean canCraftInDimensions(int width, int height) {
         return width * height >= 2;
     }
 
     @Override
-    public DefaultedList<Ingredient> getIngredients() {
-        DefaultedList<Ingredient> ingredients = DefaultedList.ofSize(4);
+    public NonNullList<Ingredient> getIngredients() {
+        NonNullList<Ingredient> ingredients = NonNullList.createWithCapacity(4);
         ingredients.add(bottom);
         ingredients.add(middle);
         ingredients.add(top);
-        ingredients.add(Ingredient.ofStacks(addition.get()));
+        ingredients.add(Ingredient.of(addition.get()));
         return ingredients;
     }
 
     @Override
-    public ItemStack getResult(WrapperLookup wrapperLookup) {
+    public ItemStack getResultItem(Provider wrapperLookup) {
         return this.result;
     }
 
     @Override
-    public ItemStack createIcon() {
+    public ItemStack getToastSymbol() {
         return new ItemStack(Blocks.FLETCHING_TABLE);
     }
 
     @Override
-    public boolean isIgnoredInRecipeBook() {
+    public boolean isSpecial() {
         return true;
     }
 
@@ -77,11 +77,11 @@ public class FletchingRecipe implements Recipe<FletchingRecipeInput> {
 
     // Used by ClientRecipeBook
     @Override
-    public boolean isEmpty() {
+    public boolean isIncomplete() {
         if (!this.addition.isEmpty() && !this.addition.get().isEmpty()) {
             return false;
         }
-        return Stream.of(this.bottom, this.middle, this.top).anyMatch(ingredient -> ingredient.getMatchingStacks().length == 0);
+        return Stream.of(this.bottom, this.middle, this.top).anyMatch(ingredient -> ingredient.getItems().length == 0);
     }
 
     public boolean hasAddition() {
@@ -91,12 +91,12 @@ public class FletchingRecipe implements Recipe<FletchingRecipeInput> {
     public static class Serializer implements RecipeSerializer<FletchingRecipe> {
 
         public static final MapCodec<FletchingRecipe> CODEC = RecordCodecBuilder
-                .mapCodec(instance -> instance.group((Ingredient.DISALLOW_EMPTY_CODEC.fieldOf("bottom")).forGetter(recipe -> recipe.bottom),
-                        (Ingredient.DISALLOW_EMPTY_CODEC.fieldOf("middle")).forGetter(recipe -> recipe.middle), (Ingredient.DISALLOW_EMPTY_CODEC.fieldOf("top")).forGetter(recipe -> recipe.top),
-                        (ItemStack.OPTIONAL_CODEC.optionalFieldOf("addition")).forGetter(recipe -> recipe.addition), (ItemStack.VALIDATED_CODEC.fieldOf("result")).forGetter(recipe -> recipe.result))
+                .mapCodec(instance -> instance.group((Ingredient.CODEC_NONEMPTY.fieldOf("bottom")).forGetter(recipe -> recipe.bottom),
+                        (Ingredient.CODEC_NONEMPTY.fieldOf("middle")).forGetter(recipe -> recipe.middle), (Ingredient.CODEC_NONEMPTY.fieldOf("top")).forGetter(recipe -> recipe.top),
+                        (ItemStack.OPTIONAL_CODEC.optionalFieldOf("addition")).forGetter(recipe -> recipe.addition), (ItemStack.STRICT_CODEC.fieldOf("result")).forGetter(recipe -> recipe.result))
                         .apply(instance, FletchingRecipe::new));
 
-        public static final PacketCodec<RegistryByteBuf, FletchingRecipe> PACKET_CODEC = PacketCodec.ofStatic(Serializer::write, Serializer::read);
+        public static final StreamCodec<RegistryFriendlyByteBuf, FletchingRecipe> PACKET_CODEC = StreamCodec.of(Serializer::write, Serializer::read);
 
         @Override
         public MapCodec<FletchingRecipe> codec() {
@@ -104,33 +104,33 @@ public class FletchingRecipe implements Recipe<FletchingRecipeInput> {
         }
 
         @Override
-        public PacketCodec<RegistryByteBuf, FletchingRecipe> packetCodec() {
+        public StreamCodec<RegistryFriendlyByteBuf, FletchingRecipe> streamCodec() {
             return PACKET_CODEC;
         }
 
-        private static FletchingRecipe read(RegistryByteBuf buf) {
-            Ingredient bottomIngredient = Ingredient.PACKET_CODEC.decode(buf);
-            Ingredient middleIngredient = Ingredient.PACKET_CODEC.decode(buf);
-            Ingredient topIngredient = Ingredient.PACKET_CODEC.decode(buf);
-            Optional<ItemStack> additionItemStack = Optional.of(ItemStack.OPTIONAL_PACKET_CODEC.decode(buf));
-            ItemStack itemStack = ItemStack.PACKET_CODEC.decode(buf);
+        private static FletchingRecipe read(RegistryFriendlyByteBuf buf) {
+            Ingredient bottomIngredient = Ingredient.CONTENTS_STREAM_CODEC.decode(buf);
+            Ingredient middleIngredient = Ingredient.CONTENTS_STREAM_CODEC.decode(buf);
+            Ingredient topIngredient = Ingredient.CONTENTS_STREAM_CODEC.decode(buf);
+            Optional<ItemStack> additionItemStack = Optional.of(ItemStack.OPTIONAL_STREAM_CODEC.decode(buf));
+            ItemStack itemStack = ItemStack.STREAM_CODEC.decode(buf);
             return new FletchingRecipe(bottomIngredient, middleIngredient, topIngredient, additionItemStack, itemStack);
         }
 
-        private static void write(RegistryByteBuf buf, FletchingRecipe fletchingRecipe) {
-            Ingredient.PACKET_CODEC.encode(buf, fletchingRecipe.bottom);
-            Ingredient.PACKET_CODEC.encode(buf, fletchingRecipe.middle);
-            Ingredient.PACKET_CODEC.encode(buf, fletchingRecipe.top);
-            ItemStack.OPTIONAL_PACKET_CODEC.encode(buf, fletchingRecipe.addition.get());
-            ItemStack.PACKET_CODEC.encode(buf, fletchingRecipe.result);
+        private static void write(RegistryFriendlyByteBuf buf, FletchingRecipe fletchingRecipe) {
+            Ingredient.CONTENTS_STREAM_CODEC.encode(buf, fletchingRecipe.bottom);
+            Ingredient.CONTENTS_STREAM_CODEC.encode(buf, fletchingRecipe.middle);
+            Ingredient.CONTENTS_STREAM_CODEC.encode(buf, fletchingRecipe.top);
+            ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, fletchingRecipe.addition.get());
+            ItemStack.STREAM_CODEC.encode(buf, fletchingRecipe.result);
         }
 
     }
 
     @Override
-    public boolean matches(FletchingRecipeInput fletchingRecipeInput, World world) {
+    public boolean matches(FletchingRecipeInput fletchingRecipeInput, Level world) {
         if (this.hasAddition()) {
-            if (fletchingRecipeInput.addition() != null && !ItemStack.areItemsAndComponentsEqual(this.addition.get(), fletchingRecipeInput.addition())) {
+            if (fletchingRecipeInput.addition() != null && !ItemStack.isSameItemSameComponents(this.addition.get(), fletchingRecipeInput.addition())) {
                 return false;
             }
         } else if (fletchingRecipeInput.addition() != null && !fletchingRecipeInput.addition().isEmpty()) {
@@ -140,11 +140,11 @@ public class FletchingRecipe implements Recipe<FletchingRecipeInput> {
     }
 
     @Override
-    public ItemStack craft(FletchingRecipeInput fletchingRecipeInput, WrapperLookup wrapperLookup) {
+    public ItemStack assemble(FletchingRecipeInput fletchingRecipeInput, Provider wrapperLookup) {
         ItemStack itemStack = this.result.copy();
-        if (this.hasAddition() && fletchingRecipeInput.addition() != null && !fletchingRecipeInput.addition().isEmpty() && !fletchingRecipeInput.addition().getComponentChanges().isEmpty()) {
-            itemStack = fletchingRecipeInput.addition().copyComponentsToNewStack(this.result.getItem(), this.result.getCount());
-            itemStack.applyUnvalidatedChanges(this.result.getComponentChanges());
+        if (this.hasAddition() && fletchingRecipeInput.addition() != null && !fletchingRecipeInput.addition().isEmpty() && !fletchingRecipeInput.addition().getComponentsPatch().isEmpty()) {
+            itemStack = fletchingRecipeInput.addition().transmuteCopy(this.result.getItem(), this.result.getCount());
+            itemStack.applyComponents(this.result.getComponentsPatch());
         }
         return itemStack;
     }

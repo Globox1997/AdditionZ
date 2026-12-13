@@ -8,35 +8,35 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import net.additionz.AdditionMain;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.LightBlock;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.projectile.PersistentProjectileEntity;
-import net.minecraft.entity.projectile.SpectralArrowEntity;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.SpectralArrow;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LightBlock;
+import net.minecraft.world.phys.BlockHitResult;
 
-@Mixin(SpectralArrowEntity.class)
-public abstract class SpectralArrowEntityMixin extends PersistentProjectileEntity {
+@Mixin(SpectralArrow.class)
+public abstract class SpectralArrowEntityMixin extends AbstractArrow {
 
     @Unique
     @Nullable
     private BlockPos lightPos = null;
 
-    public SpectralArrowEntityMixin(EntityType<? extends PersistentProjectileEntity> entityType, World world) {
+    public SpectralArrowEntityMixin(EntityType<? extends AbstractArrow> entityType, Level world) {
         super(entityType, world);
     }
 
-    @Inject(method = "readCustomDataFromNbt", at = @At("TAIL"))
-    private void readCustomDataFromNbtMixin(NbtCompound nbt, CallbackInfo info) {
+    @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
+    private void readCustomDataFromNbtMixin(CompoundTag nbt, CallbackInfo info) {
         if (nbt.contains("LightPosX"))
             this.lightPos = new BlockPos(nbt.getInt("LightPosX"), nbt.getInt("LightPosY"), nbt.getInt("LightPosZ"));
     }
 
-    @Inject(method = "writeCustomDataToNbt", at = @At("TAIL"))
-    private void writeCustomDataToNbtMixin(NbtCompound nbt, CallbackInfo info) {
+    @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
+    private void writeCustomDataToNbtMixin(CompoundTag nbt, CallbackInfo info) {
         if (this.lightPos != null) {
             nbt.putInt("LightPosX", this.lightPos.getX());
             nbt.putInt("LightPosY", this.lightPos.getY());
@@ -46,26 +46,26 @@ public abstract class SpectralArrowEntityMixin extends PersistentProjectileEntit
 
     @Inject(method = "tick", at = @At("HEAD"))
     private void tickMixin(CallbackInfo info) {
-        if (!this.getWorld().isClient() && this.lightPos != null && !this.inGround && this.getWorld().getBlockState(this.lightPos).isOf(Blocks.LIGHT)) {
-            this.getWorld().setBlockState(this.lightPos, Blocks.AIR.getDefaultState());
+        if (!this.level().isClientSide() && this.lightPos != null && !this.inGround && this.level().getBlockState(this.lightPos).is(Blocks.LIGHT)) {
+            this.level().setBlockAndUpdate(this.lightPos, Blocks.AIR.defaultBlockState());
             this.lightPos = null;
         }
     }
 
     @Override
-    protected void onBlockHit(BlockHitResult blockHitResult) {
-        super.onBlockHit(blockHitResult);
-        if (!this.getWorld().isClient() && AdditionMain.CONFIG.spectral_arrow_light && this.getWorld().getBlockState(this.getBlockPos()).isAir()) {
-            this.lightPos = this.getBlockPos();
-            this.getWorld().setBlockState(this.getBlockPos(), Blocks.LIGHT.getDefaultState().with(LightBlock.LEVEL_15, 10));
+    protected void onHitBlock(BlockHitResult blockHitResult) {
+        super.onHitBlock(blockHitResult);
+        if (!this.level().isClientSide() && AdditionMain.CONFIG.spectral_arrow_light && this.level().getBlockState(this.blockPosition()).isAir()) {
+            this.lightPos = this.blockPosition();
+            this.level().setBlockAndUpdate(this.blockPosition(), Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 10));
         }
 
     }
 
     @Override
     public void remove(RemovalReason reason) {
-        if (!this.getWorld().isClient() && lightPos != null && this.getWorld().getBlockState(this.lightPos).isOf(Blocks.LIGHT))
-            this.getWorld().setBlockState(this.lightPos, Blocks.AIR.getDefaultState());
+        if (!this.level().isClientSide() && lightPos != null && this.level().getBlockState(this.lightPos).is(Blocks.LIGHT))
+            this.level().setBlockAndUpdate(this.lightPos, Blocks.AIR.defaultBlockState());
 
         super.remove(reason);
     }

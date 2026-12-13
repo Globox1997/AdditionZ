@@ -12,23 +12,23 @@ import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 
 import net.additionz.AdditionMain;
 import net.additionz.access.WorldAccess;
-import net.minecraft.block.Blocks;
-import net.minecraft.entity.EntityType;
-import net.minecraft.registry.DynamicRegistryManager;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.registry.tag.BlockTags;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.profiler.Profiler;
-import net.minecraft.world.Heightmap;
-import net.minecraft.world.MutableWorldProperties;
-import net.minecraft.world.World;
-import net.minecraft.world.biome.Biome;
-import net.minecraft.world.dimension.DimensionType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.profiling.ProfilerFiller;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.storage.WritableLevelData;
 
-@Mixin(ServerWorld.class)
-public abstract class ServerWorldMixin extends World implements WorldAccess {
+@Mixin(ServerLevel.class)
+public abstract class ServerWorldMixin extends Level implements WorldAccess {
 
     @Nullable
     @Unique
@@ -38,25 +38,25 @@ public abstract class ServerWorldMixin extends World implements WorldAccess {
     @Unique
     private BlockPos lastSpawnedBlockPos = null;
 
-    public ServerWorldMixin(MutableWorldProperties properties, RegistryKey<World> registryRef, DynamicRegistryManager registryManager, RegistryEntry<DimensionType> dimensionEntry,
-            Supplier<Profiler> profiler, boolean isClient, boolean debugWorld, long biomeAccess, int maxChainedNeighborUpdates) {
+    public ServerWorldMixin(WritableLevelData properties, ResourceKey<Level> registryRef, RegistryAccess registryManager, Holder<DimensionType> dimensionEntry,
+            Supplier<ProfilerFiller> profiler, boolean isClient, boolean debugWorld, long biomeAccess, int maxChainedNeighborUpdates) {
         super(properties, registryRef, registryManager, dimensionEntry, profiler, isClient, debugWorld, biomeAccess, maxChainedNeighborUpdates);
     }
 
-    @Inject(method = "tickIceAndSnow", at = @At(value = "INVOKE_ASSIGN", target = "Lnet/minecraft/world/biome/Biome;canSetSnow(Lnet/minecraft/world/WorldView;Lnet/minecraft/util/math/BlockPos;)Z"), locals = LocalCapture.CAPTURE_FAILSOFT)
+    @Inject(method = "tickPrecipitation", at = @At(value = "INVOKE_ASSIGN", target = "Lnet/minecraft/world/level/biome/Biome;shouldSnow(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z"), locals = LocalCapture.CAPTURE_FAILSOFT)
     private void tickIceAndSnowMixin(BlockPos pos, CallbackInfo info, BlockPos blockPos, BlockPos blockPos2, Biome biome, int i) {
-        if (AdditionMain.CONFIG.snow_under_trees && !biome.doesNotSnow(blockPos)) {
-            BlockPos underLeavesBlockPos = this.getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, blockPos);
-            if (this.random.nextInt(3) == 0 && biome.canSetSnow(this, underLeavesBlockPos)) {
-                this.setBlockState(underLeavesBlockPos, Blocks.SNOW.getDefaultState());
+        if (AdditionMain.CONFIG.snow_under_trees && !biome.warmEnoughToRain(blockPos)) {
+            BlockPos underLeavesBlockPos = this.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, blockPos);
+            if (this.random.nextInt(3) == 0 && biome.shouldSnow(this, underLeavesBlockPos)) {
+                this.setBlockAndUpdate(underLeavesBlockPos, Blocks.SNOW.defaultBlockState());
             }
-            if (this.getBlockState(blockPos2).isIn(BlockTags.LEAVES)) {
+            if (this.getBlockState(blockPos2).is(BlockTags.LEAVES)) {
                 for (int u = 2; u < 14; u++) {
-                    if (this.getBlockState(blockPos.down(u)).isSolidBlock(this, blockPos.down(u)) && !this.getBlockState(blockPos.down(u)).isIn(BlockTags.LEAVES)) {
+                    if (this.getBlockState(blockPos.below(u)).isRedstoneConductor(this, blockPos.below(u)) && !this.getBlockState(blockPos.below(u)).is(BlockTags.LEAVES)) {
                         break;
                     }
-                    if (this.getBlockState(blockPos.down(u)).isAir() && this.getBlockState(blockPos.down(u + 1)).isIn(BlockTags.LEAVES) && biome.canSetSnow(this, blockPos.down(u))) {
-                        this.setBlockState(blockPos.down(u), Blocks.SNOW.getDefaultState());
+                    if (this.getBlockState(blockPos.below(u)).isAir() && this.getBlockState(blockPos.below(u + 1)).is(BlockTags.LEAVES) && biome.shouldSnow(this, blockPos.below(u))) {
+                        this.setBlockAndUpdate(blockPos.below(u), Blocks.SNOW.defaultBlockState());
                         break;
                     }
                 }

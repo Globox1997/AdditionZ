@@ -1,9 +1,6 @@
 package net.additionz.mixin;
 
 import net.additionz.AdditionMain;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.util.collection.DefaultedList;
 import org.spongepowered.asm.mixin.*;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -12,11 +9,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import dev.emi.trinkets.TrinketSlot;
 import net.additionz.util.TrinketUtil;
-import net.minecraft.screen.PlayerScreenHandler;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.Slot;
+import net.minecraft.core.NonNullList;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.inventory.Slot;
 
-@Mixin(ScreenHandler.class)
+@Mixin(AbstractContainerMenu.class)
 public class ScreenHandlerMixin {
 
     @Unique
@@ -27,19 +27,19 @@ public class ScreenHandlerMixin {
     @Shadow
     @Mutable
     @Final
-    public DefaultedList<Slot> slots;
+    public NonNullList<Slot> slots;
 
-    @Redirect(method = "onSlotClick", at = @At(value = "INVOKE", target = "Lnet/minecraft/screen/ScreenHandler;internalOnSlotClick(IILnet/minecraft/screen/slot/SlotActionType;Lnet/minecraft/entity/player/PlayerEntity;)V"))
-    private void onSlotClickMixin(ScreenHandler instance, int slotIndex, int button, SlotActionType actionType, PlayerEntity player) {
-        if (actionType.equals(SlotActionType.THROW) && AdditionMain.CONFIG.trinket_slot_arrangement && slotIndex >= trinketSlotIdStart && slotIndex <= trinketSlotIdStart + trinketSlotCount) {
-            actionType = SlotActionType.PICKUP;
+    @Redirect(method = "clicked", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/inventory/AbstractContainerMenu;doClick(IILnet/minecraft/world/inventory/ClickType;Lnet/minecraft/world/entity/player/Player;)V"))
+    private void onSlotClickMixin(AbstractContainerMenu instance, int slotIndex, int button, ClickType actionType, Player player) {
+        if (actionType.equals(ClickType.THROW) && AdditionMain.CONFIG.trinket_slot_arrangement && slotIndex >= trinketSlotIdStart && slotIndex <= trinketSlotIdStart + trinketSlotCount) {
+            actionType = ClickType.PICKUP;
         }
-        internalOnSlotClick(slotIndex, button, actionType, player);
+        doClick(slotIndex, button, actionType, player);
     }
 
     @Inject(method = "addSlot", at = @At("RETURN"), cancellable = true)
     private void addSlotMixin(Slot slot, CallbackInfoReturnable<Slot> info) {
-        if (((ScreenHandler) (Object) this) instanceof PlayerScreenHandler && slot instanceof TrinketSlot && AdditionMain.CONFIG.trinket_slot_arrangement) {
+        if (((AbstractContainerMenu) (Object) this) instanceof InventoryMenu && slot instanceof TrinketSlot && AdditionMain.CONFIG.trinket_slot_arrangement) {
             if (trinketSlotIdStart == -1 || trinketSlotIdStart >= slots.size() - 1) {
                 trinketSlotIdStart = slots.size() - 1;
                 trinketSlotCount = 0;
@@ -54,6 +54,6 @@ public class ScreenHandlerMixin {
     }
 
     @Shadow
-    private void internalOnSlotClick(int slotIndex, int button, SlotActionType actionType, PlayerEntity player) {
+    private void doClick(int slotIndex, int button, ClickType actionType, Player player) {
     }
 }

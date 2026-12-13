@@ -2,9 +2,6 @@ package net.additionz.mixin;
 
 import java.util.Iterator;
 import java.util.List;
-
-import net.minecraft.registry.RegistryWrapper;
-import net.minecraft.registry.entry.RegistryEntry;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -14,39 +11,41 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 
 import net.additionz.AdditionMain;
-import net.minecraft.block.AbstractBannerBlock;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BannerBlockEntity;
-import net.minecraft.block.entity.BeaconBlockEntity;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.BlockEntityType;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.BannerPatternsComponent;
-import net.minecraft.entity.effect.StatusEffect;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.ShieldItem;
-import net.minecraft.nbt.NbtCompound;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.world.World;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ShieldItem;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.AbstractBannerBlock;
+import net.minecraft.world.level.block.entity.BannerBlockEntity;
+import net.minecraft.world.level.block.entity.BannerPatternLayers;
+import net.minecraft.world.level.block.entity.BeaconBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 
 @Mixin(BeaconBlockEntity.class)
 public abstract class BeaconBlockEntityMixin extends BlockEntity {
 
     @Unique
-    private BannerPatternsComponent bannerPatternsComponent = null;
+    private BannerPatternLayers bannerPatternsComponent = null;
 
     public BeaconBlockEntityMixin(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
     }
 
-    @Inject(method = "tick", at = @At(value = "INVOKE_ASSIGN", target = "Lnet/minecraft/block/entity/BeaconBlockEntity;updateLevel(Lnet/minecraft/world/World;III)I"))
-    private static void tickMixin(World world, BlockPos pos, BlockState state, BeaconBlockEntity blockEntity, CallbackInfo info) {
-        if (!world.isClient() && AdditionMain.CONFIG.beacon_shield_pattern && world.getBlockEntity(pos) != null) {
-            if (world.getBlockState(pos.up()).hasBlockEntity() && world.getBlockEntity(pos.up()) instanceof BannerBlockEntity bannerBlockEntity
-                    && world.getBlockState(pos.up()).getBlock() instanceof AbstractBannerBlock) {
+    @Inject(method = "tick", at = @At(value = "INVOKE_ASSIGN", target = "Lnet/minecraft/world/level/block/entity/BeaconBlockEntity;updateBase(Lnet/minecraft/world/level/Level;III)I"))
+    private static void tickMixin(Level world, BlockPos pos, BlockState state, BeaconBlockEntity blockEntity, CallbackInfo info) {
+        if (!world.isClientSide() && AdditionMain.CONFIG.beacon_shield_pattern && world.getBlockEntity(pos) != null) {
+            if (world.getBlockState(pos.above()).hasBlockEntity() && world.getBlockEntity(pos.above()) instanceof BannerBlockEntity bannerBlockEntity
+                    && world.getBlockState(pos.above()).getBlock() instanceof AbstractBannerBlock) {
 
                 if (((BeaconBlockEntityMixin) (Object) blockEntity).getPatternsComponent() == null
                         || !(((BeaconBlockEntityMixin) (Object) blockEntity).getPatternsComponent().equals(bannerBlockEntity.getPatterns()))) {
@@ -58,20 +57,20 @@ public abstract class BeaconBlockEntityMixin extends BlockEntity {
         }
     }
 
-    @Inject(method = "applyPlayerEffects", at = @At(value = "INVOKE_ASSIGN", target = "Lnet/minecraft/world/World;getNonSpectatingEntities(Ljava/lang/Class;Lnet/minecraft/util/math/Box;)Ljava/util/List;"), locals = LocalCapture.CAPTURE_FAILSOFT)
-    private static void applyPlayerEffectsMixin(World world, BlockPos pos, int beaconLevel, RegistryEntry<StatusEffect> primaryEffect, RegistryEntry<StatusEffect> secondaryEffect, CallbackInfo ci,
-            double d, int i, int j, Box box, List<PlayerEntity> list) {
+    @Inject(method = "applyEffects", at = @At(value = "INVOKE_ASSIGN", target = "Lnet/minecraft/world/level/Level;getEntitiesOfClass(Ljava/lang/Class;Lnet/minecraft/world/phys/AABB;)Ljava/util/List;"), locals = LocalCapture.CAPTURE_FAILSOFT)
+    private static void applyPlayerEffectsMixin(Level world, BlockPos pos, int beaconLevel, Holder<MobEffect> primaryEffect, Holder<MobEffect> secondaryEffect, CallbackInfo ci,
+            double d, int i, int j, AABB box, List<Player> list) {
         if (AdditionMain.CONFIG.beacon_shield_pattern)
             if (world.getBlockEntity(pos) != null && ((BeaconBlockEntityMixin) (Object) world.getBlockEntity(pos)).getPatternsComponent() != null) {
-                Iterator<PlayerEntity> iterator = list.iterator();
+                Iterator<Player> iterator = list.iterator();
                 while (iterator.hasNext()) {
-                    PlayerEntity playerEntity = iterator.next();
+                    Player playerEntity = iterator.next();
                     boolean hasShieldWithPattern = false;
-                    ItemStack itemStack = playerEntity.getMainHandStack();
+                    ItemStack itemStack = playerEntity.getMainHandItem();
 
                     for (int u = 0; u < 2; u++) {
                         if (u == 1) {
-                            itemStack = playerEntity.getOffHandStack();
+                            itemStack = playerEntity.getOffhandItem();
                         }
                         if (!itemStack.isEmpty() && itemStack.getItem() instanceof ShieldItem && getItemStackPatternListNbt(itemStack) != null
                                 && getItemStackPatternListNbt(itemStack).equals(((BeaconBlockEntityMixin) (Object) world.getBlockEntity(pos)).getPatternsComponent())) {
@@ -86,35 +85,35 @@ public abstract class BeaconBlockEntityMixin extends BlockEntity {
     }
 
     @Nullable
-    private static BannerPatternsComponent getItemStackPatternListNbt(ItemStack stack) {
-        if (stack.get(DataComponentTypes.BANNER_PATTERNS) instanceof BannerPatternsComponent bannerPatternsComponent) {
+    private static BannerPatternLayers getItemStackPatternListNbt(ItemStack stack) {
+        if (stack.get(DataComponents.BANNER_PATTERNS) instanceof BannerPatternLayers bannerPatternsComponent) {
             return bannerPatternsComponent;
         }
         return null;
     }
 
-    @Inject(method = "readNbt", at = @At("TAIL"))
-    private void readNbtMixin(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup, CallbackInfo info) {
+    @Inject(method = "loadAdditional", at = @At("TAIL"))
+    private void readNbtMixin(CompoundTag nbt, HolderLookup.Provider registryLookup, CallbackInfo info) {
         if (nbt.contains("PatternsComponent")) {
-            BannerPatternsComponent.CODEC.parse(registryLookup.getOps(NbtOps.INSTANCE), nbt.get("PatternsComponent")).result().ifPresent(patterns -> {
+            BannerPatternLayers.CODEC.parse(registryLookup.createSerializationContext(NbtOps.INSTANCE), nbt.get("PatternsComponent")).result().ifPresent(patterns -> {
                 setPattersComponent(patterns);
             });
         }
     }
 
-    @Inject(method = "writeNbt", at = @At("TAIL"))
-    protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup, CallbackInfo info) {
+    @Inject(method = "saveAdditional", at = @At("TAIL"))
+    protected void writeNbt(CompoundTag nbt, HolderLookup.Provider registryLookup, CallbackInfo info) {
         if (getPatternsComponent() != null) {
-            nbt.put("PatternsComponent", BannerPatternsComponent.CODEC.encodeStart(registryLookup.getOps(NbtOps.INSTANCE), getPatternsComponent()).result().orElse(null));
+            nbt.put("PatternsComponent", BannerPatternLayers.CODEC.encodeStart(registryLookup.createSerializationContext(NbtOps.INSTANCE), getPatternsComponent()).result().orElse(null));
         }
     }
 
-    private void setPattersComponent(BannerPatternsComponent bannerPatternsComponent) {
+    private void setPattersComponent(BannerPatternLayers bannerPatternsComponent) {
         this.bannerPatternsComponent = bannerPatternsComponent;
     }
 
     @Nullable
-    private BannerPatternsComponent getPatternsComponent() {
+    private BannerPatternLayers getPatternsComponent() {
         return this.bannerPatternsComponent;
     }
 

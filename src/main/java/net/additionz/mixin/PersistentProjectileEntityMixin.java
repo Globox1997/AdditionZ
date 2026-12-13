@@ -2,20 +2,20 @@ package net.additionz.mixin;
 
 import net.additionz.AdditionMain;
 import net.additionz.access.StuckArrowAccess;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.projectile.PersistentProjectileEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -28,7 +28,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-@Mixin(PersistentProjectileEntity.class)
+@Mixin(AbstractArrow.class)
 public abstract class PersistentProjectileEntityMixin {
 
     @Shadow
@@ -37,7 +37,7 @@ public abstract class PersistentProjectileEntityMixin {
     private int life;
 
     @Shadow
-    protected abstract ItemStack asItemStack();
+    protected abstract ItemStack getPickupItem();
 
     @Unique
     private int blockPierceLevel;
@@ -47,37 +47,37 @@ public abstract class PersistentProjectileEntityMixin {
     private List<BlockPos> piercedBlockPosList = new ArrayList<BlockPos>();
 
     //Lnet/minecraft/entity/projectile/PersistentProjectileEntity;<init>(Lnet/minecraft/entity/EntityType;DDDLnet/minecraft/world/World;Lnet/minecraft/item/ItemStack;Lnet/minecraft/item/ItemStack;)V
-    @Inject(method = "Lnet/minecraft/entity/projectile/PersistentProjectileEntity;<init>(Lnet/minecraft/entity/EntityType;Lnet/minecraft/entity/LivingEntity;Lnet/minecraft/world/World;Lnet/minecraft/item/ItemStack;Lnet/minecraft/item/ItemStack;)V", at = @At("TAIL"))
-    protected void PersistentProjectileEntityInitMixin(EntityType<? extends PersistentProjectileEntity> type, LivingEntity owner, World world, ItemStack stack, @Nullable ItemStack shotFrom,
+    @Inject(method = "<init>(Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)V", at = @At("TAIL"))
+    protected void PersistentProjectileEntityInitMixin(EntityType<? extends AbstractArrow> type, LivingEntity owner, Level world, ItemStack stack, @Nullable ItemStack shotFrom,
                                                        CallbackInfo info) {
         if (AdditionMain.CONFIG.block_pierce_enchantment && shotFrom != null) {
-            Optional<RegistryEntry<Enchantment>> optional = shotFrom.getEnchantments().getEnchantments().stream().filter(entry -> entry.matchesId(AdditionMain.BLOCK_PIERCE))
+            Optional<Holder<Enchantment>> optional = shotFrom.getEnchantments().keySet().stream().filter(entry -> entry.is(AdditionMain.BLOCK_PIERCE))
                     .findFirst();
             if (optional.isPresent() && !optional.isEmpty()) {
-                this.blockPierceLevel = EnchantmentHelper.getLevel(optional.get(), shotFrom);
+                this.blockPierceLevel = EnchantmentHelper.getItemEnchantmentLevel(optional.get(), shotFrom);
             }
             this.isPearcing = this.blockPierceLevel > 0;
         }
     }
 
-    @Inject(method = "onEntityHit", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/LivingEntity;setStuckArrowCount(I)V"))
+    @Inject(method = "onHitEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;setArrowCount(I)V"))
     private void onEntityHitMixin(EntityHitResult entityHitResult, CallbackInfo info) {
-        PersistentProjectileEntity projectile = (PersistentProjectileEntity) (Object) this;
-        if (AdditionMain.CONFIG.arrow_retrieval_chance > 0.0F && projectile.pickupType == PersistentProjectileEntity.PickupPermission.ALLOWED
-                && entityHitResult.getEntity() instanceof LivingEntity livingEntity && !(livingEntity instanceof PlayerEntity)
-                && projectile.getWorld().getRandom().nextFloat() < AdditionMain.CONFIG.arrow_retrieval_chance) {
-            ((StuckArrowAccess) livingEntity).addStuckArrowStack(this.asItemStack().copyWithCount(1));
+        AbstractArrow projectile = (AbstractArrow) (Object) this;
+        if (AdditionMain.CONFIG.arrow_retrieval_chance > 0.0F && projectile.pickup == AbstractArrow.Pickup.ALLOWED
+                && entityHitResult.getEntity() instanceof LivingEntity livingEntity && !(livingEntity instanceof Player)
+                && projectile.level().getRandom().nextFloat() < AdditionMain.CONFIG.arrow_retrieval_chance) {
+            ((StuckArrowAccess) livingEntity).addStuckArrowStack(this.getPickupItem().copyWithCount(1));
         }
     }
 
-    @Inject(method = "writeCustomDataToNbt", at = @At("TAIL"))
-    private void writeCustomDataToNbtMixin(NbtCompound nbt, CallbackInfo info) {
+    @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
+    private void writeCustomDataToNbtMixin(CompoundTag nbt, CallbackInfo info) {
         nbt.putInt("BlockPierceLevel", this.blockPierceLevel);
         nbt.putInt("PiercedBlockCount", this.piercedBlockPosList.size());
     }
 
-    @Inject(method = "readCustomDataFromNbt", at = @At("TAIL"))
-    private void readCustomDataFromNbtMixin(NbtCompound nbt, CallbackInfo info) {
+    @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
+    private void readCustomDataFromNbtMixin(CompoundTag nbt, CallbackInfo info) {
         this.blockPierceLevel = nbt.getInt("BlockPierceLevel");
         int piercedBlockCount = nbt.getInt("PiercedBlockCount");
         this.piercedBlockPosList = new ArrayList<BlockPos>();
@@ -88,31 +88,31 @@ public abstract class PersistentProjectileEntityMixin {
 
     }
 
-    @Inject(method = "onBlockHit", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "onHitBlock", at = @At("HEAD"), cancellable = true)
     protected void onBlockHitMixin(BlockHitResult blockHitResult, CallbackInfo info) {
-        if (!((PersistentProjectileEntity) (Object) this).getWorld().isClient() && this.isPearcing)
+        if (!((AbstractArrow) (Object) this).level().isClientSide() && this.isPearcing)
             info.cancel();
     }
 
-    @Inject(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/projectile/PersistentProjectileEntity;isTouchingWaterOrRain()Z"))
+    @Inject(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/projectile/AbstractArrow;isInWaterOrRain()Z"))
     private void tickMixin(CallbackInfo info) {
-        if (!((PersistentProjectileEntity) (Object) this).getWorld().isClient() && this.isPearcing) {
-            Vec3d vec3d = ((PersistentProjectileEntity) (Object) this).getVelocity();
-            Vec3d pos = ((PersistentProjectileEntity) (Object) this).getPos();
+        if (!((AbstractArrow) (Object) this).level().isClientSide() && this.isPearcing) {
+            Vec3 vec3d = ((AbstractArrow) (Object) this).getDeltaMovement();
+            Vec3 pos = ((AbstractArrow) (Object) this).position();
             if ((int) Math.round(vec3d.length()) <= this.blockPierceLevel + 1)
                 for (int i = 0; i < 100; i++) {
-                    vec3d = vec3d.multiply(1.05D);
+                    vec3d = vec3d.scale(1.05D);
                     if ((int) Math.round(vec3d.length()) > this.blockPierceLevel + 1)
                         break;
                 }
-            Vec3d futurePos = ((PersistentProjectileEntity) (Object) this).getPos().add(vec3d);
+            Vec3 futurePos = ((AbstractArrow) (Object) this).position().add(vec3d);
 
             int distance = (int) Math.round(vec3d.length());
 
             checkFutureBlocks(pos, futurePos, distance);
 
-            if (this.piercedBlockPosList.size() < this.blockPierceLevel + 1 && !((PersistentProjectileEntity) (Object) this).getWorld().getBlockState(BlockPos.ofFloored(futurePos)).isAir()) {
-                Vec3d futureFuturePos = futurePos.add(vec3d);
+            if (this.piercedBlockPosList.size() < this.blockPierceLevel + 1 && !((AbstractArrow) (Object) this).level().getBlockState(BlockPos.containing(futurePos)).isAir()) {
+                Vec3 futureFuturePos = futurePos.add(vec3d);
                 checkFutureBlocks(futurePos, futureFuturePos, distance);
             }
 
@@ -154,19 +154,19 @@ public abstract class PersistentProjectileEntityMixin {
     // }
     // }
 
-    private void checkFutureBlocks(Vec3d pos, Vec3d futurePos, int distance) {
+    private void checkFutureBlocks(Vec3 pos, Vec3 futurePos, int distance) {
         // BlockPos oldPos = null;
-        ArrayList<Vec3d> oldPosList = new ArrayList<>();
+        ArrayList<Vec3> oldPosList = new ArrayList<>();
         for (int i = 1; i <= distance; i++) {
             // System.out.println("OKAY: " + (1.0D / distance * i) + " : " + (distance * i));
 
             // BlockPos blockPos = new BlockPos(pos.lerp(futurePos, 1.0D / distance * i));
-            Vec3d differentPos = pos.lerp(futurePos, 1.0D / distance * i);
-            BlockPos blockPos = BlockPos.ofFloored(differentPos.getX(), differentPos.getY(), differentPos.getZ());
+            Vec3 differentPos = pos.lerp(futurePos, 1.0D / distance * i);
+            BlockPos blockPos = BlockPos.containing(differentPos.x(), differentPos.y(), differentPos.z());
 
             // if (!((PersistentProjectileEntity) (Object) this).world.getBlockState(blockPos).isAir() && !this.piercedBlockPosList.contains(blockPos))
             // this.piercedBlockPosList.add(blockPos);
-            if (!((PersistentProjectileEntity) (Object) this).getWorld().getBlockState(blockPos).isAir() && !this.piercedBlockPosList.contains(blockPos))
+            if (!((AbstractArrow) (Object) this).level().getBlockState(blockPos).isAir() && !this.piercedBlockPosList.contains(blockPos))
                 this.piercedBlockPosList.add(blockPos);
 
             if (!oldPosList.contains(differentPos)) {
@@ -176,12 +176,12 @@ public abstract class PersistentProjectileEntityMixin {
             // oldPos = differentPos;
         }
         if (!oldPosList.isEmpty() && this.piercedBlockPosList.size() >= this.blockPierceLevel + 1
-                && !((PersistentProjectileEntity) (Object) this).getWorld().getBlockState(BlockPos.ofFloored(futurePos)).isAir()) {
+                && !((AbstractArrow) (Object) this).level().getBlockState(BlockPos.containing(futurePos)).isAir()) {
             for (int i = 0; i < oldPosList.size(); i++) {
-                BlockPos newPos = BlockPos.ofFloored(oldPosList.get(i));
-                if (((PersistentProjectileEntity) (Object) this).getWorld().getBlockState(newPos).isAir()) {
+                BlockPos newPos = BlockPos.containing(oldPosList.get(i));
+                if (((AbstractArrow) (Object) this).level().getBlockState(newPos).isAir()) {
                     // System.out.println("B: " + ((PersistentProjectileEntity) (Object) this).getPos());
-                    ((PersistentProjectileEntity) (Object) this).setPos(oldPosList.get(i).getX(), oldPosList.get(i).getY(), oldPosList.get(i).getZ());
+                    ((AbstractArrow) (Object) this).setPosRaw(oldPosList.get(i).x(), oldPosList.get(i).y(), oldPosList.get(i).z());
                     // System.out.println("A: " + ((PersistentProjectileEntity) (Object) this).getPos());
                     break;
                 }

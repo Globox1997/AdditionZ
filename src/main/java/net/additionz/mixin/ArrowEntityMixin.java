@@ -3,32 +3,32 @@ package net.additionz.mixin;
 import org.spongepowered.asm.mixin.Mixin;
 
 import net.additionz.AdditionMain;
-import net.minecraft.block.AbstractFireBlock;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.projectile.ArrowEntity;
-import net.minecraft.entity.projectile.PersistentProjectileEntity;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseFireBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 
-@Mixin(ArrowEntity.class)
-public abstract class ArrowEntityMixin extends PersistentProjectileEntity {
+@Mixin(Arrow.class)
+public abstract class ArrowEntityMixin extends AbstractArrow {
 
-    public ArrowEntityMixin(EntityType<? extends PersistentProjectileEntity> entityType, World world) {
+    public ArrowEntityMixin(EntityType<? extends AbstractArrow> entityType, Level world) {
         super(entityType, world);
     }
 
     @Override
-    protected void onBlockHit(BlockHitResult blockHitResult) {
-        super.onBlockHit(blockHitResult);
+    protected void onHitBlock(BlockHitResult blockHitResult) {
+        super.onHitBlock(blockHitResult);
 
-        if (!this.getWorld().isClient() && AdditionMain.CONFIG.flame_arrow_burn && this.isOnFire()) {
-            BlockPos blockPos2 = blockHitResult.getBlockPos().offset(blockHitResult.getSide());
-            if (AbstractFireBlock.canPlaceAt(this.getWorld(), blockPos2, this.getHorizontalFacing())) {
-                BlockState blockState2 = AbstractFireBlock.getState(this.getWorld(), blockPos2);
-                this.getWorld().setBlockState(blockPos2, blockState2, Block.NOTIFY_ALL | Block.REDRAW_ON_MAIN_THREAD);
+        if (!this.level().isClientSide() && AdditionMain.CONFIG.flame_arrow_burn && this.isOnFire()) {
+            BlockPos blockPos2 = blockHitResult.getBlockPos().relative(blockHitResult.getDirection());
+            if (BaseFireBlock.canBePlacedAt(this.level(), blockPos2, this.getDirection())) {
+                BlockState blockState2 = BaseFireBlock.getState(this.level(), blockPos2);
+                this.level().setBlock(blockPos2, blockState2, Block.UPDATE_ALL | Block.UPDATE_IMMEDIATE);
             }
         }
     }

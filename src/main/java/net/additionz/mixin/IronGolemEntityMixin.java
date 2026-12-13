@@ -16,64 +16,64 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import net.additionz.AdditionMain;
 import net.additionz.access.AttackTimeAccess;
 import net.additionz.access.IronGolemAccess;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.ai.goal.ActiveTargetGoal;
-import net.minecraft.entity.ai.goal.Goal;
-import net.minecraft.entity.ai.goal.GoalSelector;
-import net.minecraft.entity.ai.goal.MeleeAttackGoal;
-import net.minecraft.entity.ai.goal.RevengeGoal;
-import net.minecraft.entity.mob.Angerable;
-import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.entity.mob.PathAwareEntity;
-import net.minecraft.entity.passive.GolemEntity;
-import net.minecraft.entity.passive.IronGolemEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.loot.LootTable;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.world.World;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.NeutralMob;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.ai.goal.GoalSelector;
+import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
+import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.animal.AbstractGolem;
+import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.loot.LootTable;
 
-@Mixin(IronGolemEntity.class)
-public abstract class IronGolemEntityMixin extends GolemEntity implements IronGolemAccess {
+@Mixin(IronGolem.class)
+public abstract class IronGolemEntityMixin extends AbstractGolem implements IronGolemAccess {
 
     @Unique
-    private static final RegistryKey<LootTable> VILLAGER_IRON_GOLEM_LOOT_TABLE = RegistryKey.of(RegistryKeys.LOOT_TABLE, AdditionMain.identifierOf("entities/villager_iron_golem"));
+    private static final ResourceKey<LootTable> VILLAGER_IRON_GOLEM_LOOT_TABLE = ResourceKey.create(Registries.LOOT_TABLE, AdditionMain.identifierOf("entities/villager_iron_golem"));
 
     @Unique
     private int repairedAngryTick = 0;
     @Unique
     private boolean summonedByVillager = false;
 
-    public IronGolemEntityMixin(EntityType<? extends GolemEntity> entityType, World world) {
+    public IronGolemEntityMixin(EntityType<? extends AbstractGolem> entityType, Level world) {
         super(entityType, world);
     }
 
     @Shadow
-    private int angerTime;
+    private int remainingPersistentAngerTime;
     @Shadow
     @Nullable
-    private UUID angryAt;
+    private UUID persistentAngerTarget;
 
-    @Inject(method = "writeCustomDataToNbt", at = @At("TAIL"))
-    private void writeCustomDataToNbtMixin(NbtCompound nbt, CallbackInfo info) {
+    @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
+    private void writeCustomDataToNbtMixin(CompoundTag nbt, CallbackInfo info) {
         nbt.putBoolean("SummonedByVillager", this.summonedByVillager);
     }
 
-    @Inject(method = "readCustomDataFromNbt", at = @At("TAIL"))
-    private void readCustomDataFromNbtMixin(NbtCompound nbt, CallbackInfo info) {
+    @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
+    private void readCustomDataFromNbtMixin(CompoundTag nbt, CallbackInfo info) {
         this.summonedByVillager = nbt.getBoolean("SummonedByVillager");
     }
 
     @Override
-    protected RegistryKey<LootTable> getLootTableId() {
+    protected ResourceKey<LootTable> getDefaultLootTable() {
         if (this.summonedByVillager && !AdditionMain.CONFIG.villager_golem_drops_iron) {
             return VILLAGER_IRON_GOLEM_LOOT_TABLE;
         }
-        return super.getLootTableId();
+        return super.getDefaultLootTable();
     }
 
     @Override
@@ -86,103 +86,103 @@ public abstract class IronGolemEntityMixin extends GolemEntity implements IronGo
         return this.summonedByVillager;
     }
 
-    @Redirect(method = "initGoals", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/ai/goal/GoalSelector;add(ILnet/minecraft/entity/ai/goal/Goal;)V", ordinal = 0))
+    @Redirect(method = "registerGoals", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/ai/goal/GoalSelector;addGoal(ILnet/minecraft/world/entity/ai/goal/Goal;)V", ordinal = 0))
     private void initGoalsMixin(GoalSelector goalSelector, int priority, Goal goal) {
-        goalSelector.add(priority, new IronGolemMeleeAttackGoal(this, 1.0, true));
+        goalSelector.addGoal(priority, new IronGolemMeleeAttackGoal(this, 1.0, true));
     }
 
-    @Redirect(method = "initGoals", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/ai/goal/GoalSelector;add(ILnet/minecraft/entity/ai/goal/Goal;)V", ordinal = 8))
+    @Redirect(method = "registerGoals", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/ai/goal/GoalSelector;addGoal(ILnet/minecraft/world/entity/ai/goal/Goal;)V", ordinal = 8))
     private void initGoalsRevengeMixin(GoalSelector goalSelector, int priority, Goal goal) {
-        goalSelector.add(2, new IronGolemRevengeGoal(this, new Class[0]));
+        goalSelector.addGoal(2, new IronGolemRevengeGoal(this, new Class[0]));
     }
 
-    @Redirect(method = "initGoals", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/ai/goal/GoalSelector;add(ILnet/minecraft/entity/ai/goal/Goal;)V", ordinal = 9))
+    @Redirect(method = "registerGoals", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/ai/goal/GoalSelector;addGoal(ILnet/minecraft/world/entity/ai/goal/Goal;)V", ordinal = 9))
     private void initGoalsActiveTargetMixin(GoalSelector goalSelector, int priority, Goal goal) {
-        goalSelector.add(3, new IronGolemActiveTargetGoal<PlayerEntity>((IronGolemEntity) (Object) this, PlayerEntity.class, 10, true, false, ((Angerable) ((Object) this))::shouldAngerAt));
+        goalSelector.addGoal(3, new IronGolemActiveTargetGoal<Player>((IronGolem) (Object) this, Player.class, 10, true, false, ((NeutralMob) ((Object) this))::isAngryAt));
     }
 
-    @Inject(method = "tickMovement", at = @At("TAIL"))
+    @Inject(method = "aiStep", at = @At("TAIL"))
     private void tickMovementMixin(CallbackInfo info) {
-        if (!((IronGolemEntity) (Object) this).getWorld().isClient() && this.repairedAngryTick > 0) {
+        if (!((IronGolem) (Object) this).level().isClientSide() && this.repairedAngryTick > 0) {
             this.repairedAngryTick--;
         }
     }
 
-    @Inject(method = "interactMob", at = @At(value = "RETURN", ordinal = 2))
-    protected void interactMobMixin(PlayerEntity player, Hand hand, CallbackInfoReturnable<ActionResult> info) {
-        if (AdditionMain.CONFIG.iron_golem_repair_friendly && getAngryAt() != null && player.getUuid().equals(getAngryAt())) {
+    @Inject(method = "mobInteract", at = @At(value = "RETURN", ordinal = 2))
+    protected void interactMobMixin(Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> info) {
+        if (AdditionMain.CONFIG.iron_golem_repair_friendly && getPersistentAngerTarget() != null && player.getUUID().equals(getPersistentAngerTarget())) {
             this.repairedAngryTick = 20;
             ((AttackTimeAccess) (LivingEntity) (Object) this).setLastAttackedTime(0);
-            this.setAngerTime(0);
-            this.setAngryAt(null);
+            this.setRemainingPersistentAngerTime(0);
+            this.setPersistentAngerTarget(null);
             this.setTarget(null);
-            this.setAttacker(null);
-            this.setAttacking(false);
-            this.setAttacking(null);
+            this.setLastHurtByMob(null);
+            this.setAggressive(false);
+            this.setLastHurtByPlayer(null);
         }
     }
 
     @Shadow
     @Nullable
-    public UUID getAngryAt() {
+    public UUID getPersistentAngerTarget() {
         return null;
     }
 
     @Shadow
-    public void setAngerTime(int angerTime) {
+    public void setRemainingPersistentAngerTime(int angerTime) {
     }
 
     @Shadow
-    public void setAngryAt(@Nullable UUID angryAt) {
+    public void setPersistentAngerTarget(@Nullable UUID angryAt) {
     }
 
     private class IronGolemMeleeAttackGoal extends MeleeAttackGoal {
 
-        public IronGolemMeleeAttackGoal(PathAwareEntity mob, double speed, boolean pauseWhenMobIdle) {
+        public IronGolemMeleeAttackGoal(PathfinderMob mob, double speed, boolean pauseWhenMobIdle) {
             super(mob, speed, pauseWhenMobIdle);
         }
 
         @Override
-        protected void attack(LivingEntity target) {
+        protected void checkAndPerformAttack(LivingEntity target) {
             if (!AdditionMain.CONFIG.iron_golem_repair_friendly) {
-                super.attack(target);
+                super.checkAndPerformAttack(target);
             }
-            if (target.getY() - mob.getY() > 2.5D && target.getY() - mob.getY() < 4.5D && mob.isInRange(target, 1.5D, 4.5D) && this.getCooldown() <= 0) {
-                this.resetCooldown();
-                this.mob.swingHand(Hand.MAIN_HAND);
-                this.mob.tryAttack(target);
+            if (target.getY() - mob.getY() > 2.5D && target.getY() - mob.getY() < 4.5D && mob.closerThan(target, 1.5D, 4.5D) && this.getTicksUntilNextAttack() <= 0) {
+                this.resetAttackCooldown();
+                this.mob.swing(InteractionHand.MAIN_HAND);
+                this.mob.doHurtTarget(target);
             } else {
-                super.attack(target);
+                super.checkAndPerformAttack(target);
             }
         }
 
     }
 
-    private class IronGolemRevengeGoal extends RevengeGoal {
+    private class IronGolemRevengeGoal extends HurtByTargetGoal {
 
-        public IronGolemRevengeGoal(PathAwareEntity mob, Class<?>[] noRevengeTypes) {
+        public IronGolemRevengeGoal(PathfinderMob mob, Class<?>[] noRevengeTypes) {
             super(mob, noRevengeTypes);
         }
 
         @Override
-        public boolean shouldContinue() {
+        public boolean canContinueToUse() {
             if (((IronGolemEntityMixin) mob).repairedAngryTick > 0) {
                 return false;
             }
-            return super.shouldContinue();
+            return super.canContinueToUse();
         }
 
     }
 
-    private class IronGolemActiveTargetGoal<T extends LivingEntity> extends ActiveTargetGoal<T> {
-        public IronGolemActiveTargetGoal(MobEntity mob, Class<T> targetClass, int reciprocalChance, boolean checkVisibility, boolean checkCanNavigate, Predicate<LivingEntity> targetPredicate) {
+    private class IronGolemActiveTargetGoal<T extends LivingEntity> extends NearestAttackableTargetGoal<T> {
+        public IronGolemActiveTargetGoal(Mob mob, Class<T> targetClass, int reciprocalChance, boolean checkVisibility, boolean checkCanNavigate, Predicate<LivingEntity> targetPredicate) {
             super(mob, targetClass, reciprocalChance, checkVisibility, checkCanNavigate, targetPredicate);
         }
 
         @Override
         public void start() {
             if (((IronGolemEntityMixin) mob).repairedAngryTick > 0) {
-                this.targetEntity = null;
+                this.target = null;
                 this.stop();
             } else {
                 super.start();

@@ -1,20 +1,20 @@
 package net.additionz.network.packet;
 
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.packet.CustomPayload;
-import net.minecraft.util.Identifier;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
 
-public record ElytraPacket(int disableElytraTime) implements CustomPayload {
+public record ElytraPacket(int disableElytraTime) implements CustomPacketPayload {
 
-    public static final CustomPayload.Id<ElytraPacket> PACKET_ID = new CustomPayload.Id<>(Identifier.of("additionz", "elytra_packet"));
+    public static final CustomPacketPayload.Type<ElytraPacket> PACKET_ID = new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath("additionz", "elytra_packet"));
 
-    public static final PacketCodec<RegistryByteBuf, ElytraPacket> PACKET_CODEC = PacketCodec.of((value, buf) -> {
+    public static final StreamCodec<RegistryFriendlyByteBuf, ElytraPacket> PACKET_CODEC = StreamCodec.ofMember((value, buf) -> {
         buf.writeInt(value.disableElytraTime);
     }, buf -> new ElytraPacket(buf.readInt()));
 
     @Override
-    public Id<? extends CustomPayload> getId() {
+    public Type<? extends CustomPacketPayload> type() {
         return PACKET_ID;
     }
 

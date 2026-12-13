@@ -3,24 +3,24 @@ package net.additionz.mixin;
 import org.spongepowered.asm.mixin.Mixin;
 
 import net.additionz.AdditionMain;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.item.TridentItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.TridentItem;
 
 @Mixin(TridentItem.class)
 public abstract class TridentItemMixin extends Item {
 
-    public TridentItemMixin(Settings settings) {
+    public TridentItemMixin(Properties settings) {
         super(settings);
     }
 
     @Override
-    public boolean canRepair(ItemStack stack, ItemStack ingredient) {
+    public boolean isValidRepairItem(ItemStack stack, ItemStack ingredient) {
         if (AdditionMain.CONFIG.repair_trident)
-            return ingredient.isOf(Items.PRISMARINE_SHARD) || super.canRepair(stack, ingredient);
+            return ingredient.is(Items.PRISMARINE_SHARD) || super.isValidRepairItem(stack, ingredient);
         else
-            return super.canRepair(stack, ingredient);
+            return super.isValidRepairItem(stack, ingredient);
     }
 
 }

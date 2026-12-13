@@ -5,27 +5,27 @@ import net.additionz.AdditionMain;
 import net.additionz.block.screen.ChunkLoaderScreenHandler;
 import net.additionz.network.packet.ChunkLoaderBlockPacket;
 import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.inventory.Inventories;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
-import net.minecraft.registry.RegistryWrapper.WrapperLookup;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.ScreenHandlerContext;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.text.Text;
-import net.minecraft.util.collection.DefaultedList;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.world.ForcedChunkState;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup.Provider;
+import net.minecraft.core.NonNullList;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
+import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.ForcedChunksSavedData;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -34,10 +34,10 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-public class ChunkLoaderEntity extends BlockEntity implements Inventory, ExtendedScreenHandlerFactory<ChunkLoaderBlockPacket> {
+public class ChunkLoaderEntity extends BlockEntity implements Container, ExtendedScreenHandlerFactory<ChunkLoaderBlockPacket> {
 
     private UUID owner = null;
-    private DefaultedList<ItemStack> inventory = DefaultedList.ofSize(6, ItemStack.EMPTY);
+    private NonNullList<ItemStack> inventory = NonNullList.withSize(6, ItemStack.EMPTY);
     private boolean active = false;
     private int burnTime = 0;
     private List<Integer> chunkList = new ArrayList<Integer>();
@@ -46,13 +46,13 @@ public class ChunkLoaderEntity extends BlockEntity implements Inventory, Extende
         super(AdditionMain.CHUNK_LOADER_ENTITY, pos, state);
     }
 
-    public static void clientTick(World world, BlockPos pos, BlockState state, ChunkLoaderEntity blockEntity) {
+    public static void clientTick(Level world, BlockPos pos, BlockState state, ChunkLoaderEntity blockEntity) {
         if (AdditionMain.CONFIG.chunk_loader) {
             blockEntity.tick();
         }
     }
 
-    public static void serverTick(World world, BlockPos pos, BlockState state, ChunkLoaderEntity blockEntity) {
+    public static void serverTick(Level world, BlockPos pos, BlockState state, ChunkLoaderEntity blockEntity) {
         if (AdditionMain.CONFIG.chunk_loader) {
             blockEntity.tick();
         }
@@ -68,8 +68,8 @@ public class ChunkLoaderEntity extends BlockEntity implements Inventory, Extende
                     return;
                 } else if (this.getMaxChunksLoaded() < this.getChunkList().size()) {
                     int chunkId = this.getChunkList().remove(this.getChunkList().size() - 1);
-                    if (!this.world.isClient()) {
-                        updateChunkLoaderChunk((ServerWorld) world, pos, chunkId, false);
+                    if (!this.level.isClientSide()) {
+                        updateChunkLoaderChunk((ServerLevel) level, worldPosition, chunkId, false);
                     }
                     this.syncChanges();
                 }
@@ -77,12 +77,12 @@ public class ChunkLoaderEntity extends BlockEntity implements Inventory, Extende
                     this.burnTime--;
                     if (this.burnTime == 0 && !this.inventory.get(0).isEmpty()) {
                         this.burnTime = AdditionMain.CONFIG.chunk_loader_fuel_time;
-                        if (!this.world.isClient()) {
-                            this.removeStack(0, 1);
+                        if (!this.level.isClientSide()) {
+                            this.removeItem(0, 1);
                         }
                     }
-                    if (!this.world.isClient()) {
-                        markDirty(this.world, this.pos, this.getCachedState());
+                    if (!this.level.isClientSide()) {
+                        setChanged(this.level, this.worldPosition, this.getBlockState());
                     }
                 }
             } else {
@@ -98,61 +98,61 @@ public class ChunkLoaderEntity extends BlockEntity implements Inventory, Extende
             } else if (this.getMaxChunksLoaded() > 0) {
                 this.active = true;
                 this.addChunk(4);
-                if (!this.world.isClient()) {
-                    updateChunkLoaderChunk((ServerWorld) world, pos, 4, true);
+                if (!this.level.isClientSide()) {
+                    updateChunkLoaderChunk((ServerLevel) level, worldPosition, 4, true);
                 }
                 this.syncChanges();
             }
         } else if (!this.inventory.get(0).isEmpty()) {
             this.burnTime = AdditionMain.CONFIG.chunk_loader_fuel_time;
-            if (!this.world.isClient()) {
-                this.removeStack(0, 1);
+            if (!this.level.isClientSide()) {
+                this.removeItem(0, 1);
             }
         }
     }
 
     private void updateChunks(boolean enableChunkLoading) {
-        if (!this.world.isClient()) {
+        if (!this.level.isClientSide()) {
             for (int i = 0; i < this.chunkList.size(); i++) {
-                updateChunkLoaderChunk((ServerWorld) world, pos, this.chunkList.get(i), enableChunkLoading);
+                updateChunkLoaderChunk((ServerLevel) level, worldPosition, this.chunkList.get(i), enableChunkLoading);
             }
         }
     }
 
     private void syncChanges() {
-        if (this.world != null && !this.world.isClient()) {
-            this.markDirty();
+        if (this.level != null && !this.level.isClientSide()) {
+            this.setChanged();
         }
     }
 
     @Override
-    public void readNbt(NbtCompound nbt, WrapperLookup registryLookup) {
-        super.readNbt(nbt, registryLookup);
+    public void loadAdditional(CompoundTag nbt, Provider registryLookup) {
+        super.loadAdditional(nbt, registryLookup);
         if (nbt.contains("Owner")) {
-            this.owner = nbt.getUuid("Owner");
+            this.owner = nbt.getUUID("Owner");
         }
-        this.inventory = DefaultedList.ofSize(this.size(), ItemStack.EMPTY);
-        Inventories.readNbt(nbt, this.inventory, registryLookup);
+        this.inventory = NonNullList.withSize(this.getContainerSize(), ItemStack.EMPTY);
+        ContainerHelper.loadAllItems(nbt, this.inventory, registryLookup);
         this.active = nbt.getBoolean("Active");
         this.burnTime = nbt.getInt("BurnTime");
         this.chunkList = Arrays.stream(nbt.getIntArray("ChunkList")).boxed().collect(Collectors.toCollection(ArrayList::new));
     }
 
     @Override
-    public void writeNbt(NbtCompound nbt, WrapperLookup registryLookup) {
-        super.writeNbt(nbt, registryLookup);
+    public void saveAdditional(CompoundTag nbt, Provider registryLookup) {
+        super.saveAdditional(nbt, registryLookup);
         if (this.owner != null) {
-            nbt.putUuid("Owner", this.owner);
+            nbt.putUUID("Owner", this.owner);
         }
-        Inventories.writeNbt(nbt, this.inventory, registryLookup);
+        ContainerHelper.saveAllItems(nbt, this.inventory, registryLookup);
         nbt.putBoolean("Active", this.active);
         nbt.putInt("BurnTime", this.burnTime);
         nbt.putIntArray("ChunkList", this.chunkList);
     }
 
     @Override
-    public NbtCompound toInitialChunkDataNbt(WrapperLookup registryLookup) {
-        return this.createNbt(registryLookup);
+    public CompoundTag getUpdateTag(Provider registryLookup) {
+        return this.saveWithoutMetadata(registryLookup);
     }
 
     @Nullable
@@ -165,27 +165,27 @@ public class ChunkLoaderEntity extends BlockEntity implements Inventory, Extende
         this.syncChanges();
     }
 
-    public boolean canAccess(PlayerEntity player) {
-        return player.isCreativeLevelTwoOp() || this.owner == null || this.owner.equals(player.getUuid());
+    public boolean canAccess(Player player) {
+        return player.canUseGameMasterBlocks() || this.owner == null || this.owner.equals(player.getUUID());
     }
 
     @Override
-    public ScreenHandler createMenu(int syncId, PlayerInventory playerInventory, PlayerEntity playerEntity) {
-        return new ChunkLoaderScreenHandler(syncId, playerInventory, this, ScreenHandlerContext.create(world, pos));
+    public AbstractContainerMenu createMenu(int syncId, Inventory playerInventory, Player playerEntity) {
+        return new ChunkLoaderScreenHandler(syncId, playerInventory, this, ContainerLevelAccess.create(level, worldPosition));
     }
 
     @Override
-    public Text getDisplayName() {
-        return Text.translatable("container.chunk_loader");
+    public Component getDisplayName() {
+        return Component.translatable("container.chunk_loader");
     }
 
     @Override
-    public void clear() {
+    public void clearContent() {
         this.inventory.clear();
     }
 
     @Override
-    public int size() {
+    public int getContainerSize() {
         return this.inventory.size();
     }
 
@@ -214,57 +214,57 @@ public class ChunkLoaderEntity extends BlockEntity implements Inventory, Extende
     }
 
     @Override
-    public ItemStack getStack(int slot) {
+    public ItemStack getItem(int slot) {
         return this.inventory.get(slot);
     }
 
     @Override
-    public ItemStack removeStack(int slot, int amount) {
-        ItemStack itemStack = Inventories.splitStack(this.inventory, slot, amount);
-        this.markDirty();
+    public ItemStack removeItem(int slot, int amount) {
+        ItemStack itemStack = ContainerHelper.removeItem(this.inventory, slot, amount);
+        this.setChanged();
         return itemStack;
     }
 
     @Override
-    public void markDirty() {
-        world.updateListeners(this.getPos(), this.getCachedState(), this.getCachedState(), Block.NO_REDRAW);
-        super.markDirty();
+    public void setChanged() {
+        level.sendBlockUpdated(this.getBlockPos(), this.getBlockState(), this.getBlockState(), Block.UPDATE_INVISIBLE);
+        super.setChanged();
     }
 
     @Override
-    public ItemStack removeStack(int slot) {
-        return Inventories.removeStack(this.inventory, slot);
+    public ItemStack removeItemNoUpdate(int slot) {
+        return ContainerHelper.takeItem(this.inventory, slot);
     }
 
     @Override
-    public void setStack(int slot, ItemStack stack) {
+    public void setItem(int slot, ItemStack stack) {
         this.inventory.set(slot, stack);
-        if (stack.getCount() > this.getMaxCountPerStack()) {
-            stack.setCount(this.getMaxCountPerStack());
+        if (stack.getCount() > this.getMaxStackSize()) {
+            stack.setCount(this.getMaxStackSize());
         }
-        this.markDirty();
+        this.setChanged();
     }
 
     @Override
-    public boolean canPlayerUse(PlayerEntity player) {
-        return Inventory.canPlayerUse(this, player);
+    public boolean stillValid(Player player) {
+        return Container.stillValidBlockEntity(this, player);
     }
 
     @Override
-    public BlockEntityUpdateS2CPacket toUpdatePacket() {
-        return BlockEntityUpdateS2CPacket.create(this);
+    public ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
     }
 
     @Override
-    public ChunkLoaderBlockPacket getScreenOpeningData(ServerPlayerEntity player) {
+    public ChunkLoaderBlockPacket getScreenOpeningData(ServerPlayer player) {
         List<Integer> existingForcedChunkIds = new ArrayList<Integer>();
         for (int i = 0; i < 9; i++) {
-            ChunkPos chunkPos = getChunkLoaderChunkPos(pos, i);
-            if (isChunkForceLoaded(player.getServerWorld(), chunkPos) && !isChunkLoadedByChunkLoader(this, chunkPos)) {
+            ChunkPos chunkPos = getChunkLoaderChunkPos(worldPosition, i);
+            if (isChunkForceLoaded(player.serverLevel(), chunkPos) && !isChunkLoadedByChunkLoader(this, chunkPos)) {
                 existingForcedChunkIds.add(i);
             }
         }
-        return new ChunkLoaderBlockPacket(this.getPos(), this.active, this.burnTime, new IntArrayList(this.chunkList), new IntArrayList(existingForcedChunkIds));
+        return new ChunkLoaderBlockPacket(this.getBlockPos(), this.active, this.burnTime, new IntArrayList(this.chunkList), new IntArrayList(existingForcedChunkIds));
     }
 
     public int getMaxChunksLoaded() {
@@ -314,7 +314,7 @@ public class ChunkLoaderEntity extends BlockEntity implements Inventory, Extende
         }
     }
 
-    public static void updateChunkLoaderChunk(ServerWorld serverWorld, BlockPos chunkLoaderBlockPos, int chunkId, boolean enableChunkLoading) {
+    public static void updateChunkLoaderChunk(ServerLevel serverWorld, BlockPos chunkLoaderBlockPos, int chunkId, boolean enableChunkLoading) {
         ChunkPos chunkPos = getChunkLoaderChunkPos(chunkLoaderBlockPos, chunkId);
         serverWorld.setChunkForced(chunkPos.x, chunkPos.z, enableChunkLoading);
     }
@@ -363,7 +363,7 @@ public class ChunkLoaderEntity extends BlockEntity implements Inventory, Extende
     public static boolean isChunkLoadedByChunkLoader(ChunkLoaderEntity chunkLoaderEntity, ChunkPos chunkPos) {
         boolean containsChunk = false;
         for (Integer integer : chunkLoaderEntity.getChunkList()) {
-            if (chunkPos.equals(getChunkLoaderChunkPos(chunkLoaderEntity.getPos(), integer))) {
+            if (chunkPos.equals(getChunkLoaderChunkPos(chunkLoaderEntity.getBlockPos(), integer))) {
                 containsChunk = true;
                 break;
             }
@@ -371,9 +371,9 @@ public class ChunkLoaderEntity extends BlockEntity implements Inventory, Extende
         return containsChunk;
     }
 
-    public static boolean isChunkForceLoaded(ServerWorld world, ChunkPos chunkPos) {
+    public static boolean isChunkForceLoaded(ServerLevel world, ChunkPos chunkPos) {
         boolean forceLoaded = false;
-        ForcedChunkState forcedChunkState = world.getPersistentStateManager().getOrCreate(ForcedChunkState.getPersistentStateType(), "chunks");
+        ForcedChunksSavedData forcedChunkState = world.getDataStorage().computeIfAbsent(ForcedChunksSavedData.factory(), "chunks");
         if (forcedChunkState.getChunks().contains(chunkPos.toLong())) {
             return true;
         }

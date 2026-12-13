@@ -8,43 +8,43 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import net.additionz.AdditionMain;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.DoorBlock;
-import net.minecraft.block.enums.DoorHinge;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoorHingeSide;
+import net.minecraft.world.phys.BlockHitResult;
 
 @Mixin(DoorBlock.class)
 public class DoorBlockMixin {
 
-    @Inject(method = "onUse", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;setBlockState(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/BlockState;I)Z", shift = At.Shift.AFTER))
-    private void onUseMixin(BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit, CallbackInfoReturnable<ActionResult> info) {
-        if (!player.isSneaking()) {
+    @Inject(method = "useWithoutItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Z", shift = At.Shift.AFTER))
+    private void onUseMixin(BlockState state, Level world, BlockPos pos, Player player, BlockHitResult hit, CallbackInfoReturnable<InteractionResult> info) {
+        if (!player.isShiftKeyDown()) {
             updatePartnerDoor(world, pos, world.getBlockState(pos));
         }
     }
 
-    @Inject(method = "neighborUpdate", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;setBlockState(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/BlockState;I)Z", shift = At.Shift.AFTER))
-    private void neighborUpdateMixin(BlockState state, World world, BlockPos pos, Block sourceBlock, BlockPos sourcePos, boolean notify, CallbackInfo info) {
+    @Inject(method = "neighborChanged", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Z", shift = At.Shift.AFTER))
+    private void neighborUpdateMixin(BlockState state, Level world, BlockPos pos, Block sourceBlock, BlockPos sourcePos, boolean notify, CallbackInfo info) {
         updatePartnerDoor(world, pos, world.getBlockState(pos));
     }
 
     @Unique
-    private static void updatePartnerDoor(World world, BlockPos pos, BlockState state) {
+    private static void updatePartnerDoor(Level world, BlockPos pos, BlockState state) {
         if (!AdditionMain.CONFIG.double_doors || !(state.getBlock() instanceof DoorBlock)) {
             return;
         }
-        Direction facing = state.get(DoorBlock.FACING);
-        BlockPos partnerPos = pos.offset(state.get(DoorBlock.HINGE) == DoorHinge.LEFT ? facing.rotateYClockwise() : facing.rotateYCounterclockwise());
+        Direction facing = state.getValue(DoorBlock.FACING);
+        BlockPos partnerPos = pos.relative(state.getValue(DoorBlock.HINGE) == DoorHingeSide.LEFT ? facing.getClockWise() : facing.getCounterClockWise());
         BlockState partnerState = world.getBlockState(partnerPos);
-        if (partnerState.isOf(state.getBlock()) && partnerState.get(DoorBlock.FACING) == facing && partnerState.get(DoorBlock.HINGE) != state.get(DoorBlock.HINGE)
-                && partnerState.get(DoorBlock.HALF) == state.get(DoorBlock.HALF) && partnerState.get(DoorBlock.OPEN) != state.get(DoorBlock.OPEN)) {
-            world.setBlockState(partnerPos, partnerState.with(DoorBlock.OPEN, state.get(DoorBlock.OPEN)), Block.NOTIFY_LISTENERS | Block.REDRAW_ON_MAIN_THREAD);
+        if (partnerState.is(state.getBlock()) && partnerState.getValue(DoorBlock.FACING) == facing && partnerState.getValue(DoorBlock.HINGE) != state.getValue(DoorBlock.HINGE)
+                && partnerState.getValue(DoorBlock.HALF) == state.getValue(DoorBlock.HALF) && partnerState.getValue(DoorBlock.OPEN) != state.getValue(DoorBlock.OPEN)) {
+            world.setBlock(partnerPos, partnerState.setValue(DoorBlock.OPEN, state.getValue(DoorBlock.OPEN)), Block.UPDATE_CLIENTS | Block.UPDATE_IMMEDIATE);
         }
     }
 }

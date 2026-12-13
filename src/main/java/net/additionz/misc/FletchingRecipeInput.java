@@ -1,14 +1,13 @@
 package net.additionz.misc;
 
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeInput;
 import org.jetbrains.annotations.Nullable;
-
-import net.minecraft.item.ItemStack;
-import net.minecraft.recipe.input.RecipeInput;
 
 public record FletchingRecipeInput(ItemStack bottom, ItemStack middle, ItemStack top, @Nullable ItemStack addition) implements RecipeInput {
 
     @Override
-    public ItemStack getStackInSlot(int slot) {
+    public ItemStack getItem(int slot) {
         return switch (slot) {
         case 0 -> this.bottom;
         case 1 -> this.middle;
@@ -19,7 +18,7 @@ public record FletchingRecipeInput(ItemStack bottom, ItemStack middle, ItemStack
     }
 
     @Override
-    public int getSize() {
+    public int size() {
         return 4;
     }
 

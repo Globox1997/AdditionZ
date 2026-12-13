@@ -3,35 +3,35 @@ package net.additionz.mixin;
 import org.spongepowered.asm.mixin.Mixin;
 
 import net.additionz.AdditionMain;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.mob.AbstractSkeletonEntity;
-import net.minecraft.entity.mob.SkeletonEntity;
-import net.minecraft.entity.projectile.ProjectileUtil;
-import net.minecraft.item.BowItem;
-import net.minecraft.world.World;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.AbstractSkeleton;
+import net.minecraft.world.entity.monster.Skeleton;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.item.BowItem;
+import net.minecraft.world.level.Level;
 
-@Mixin(SkeletonEntity.class)
-public abstract class SkeletonEntityMixin extends AbstractSkeletonEntity {
+@Mixin(Skeleton.class)
+public abstract class SkeletonEntityMixin extends AbstractSkeleton {
 
-    public SkeletonEntityMixin(EntityType<? extends AbstractSkeletonEntity> entityType, World world) {
+    public SkeletonEntityMixin(EntityType<? extends AbstractSkeleton> entityType, Level world) {
         super(entityType, world);
     }
 
     @Override
-    public void shootAt(LivingEntity target, float pullProgress) {
-        if (this.getMainHandStack().getItem() instanceof BowItem bowItem) {
+    public void performRangedAttack(LivingEntity target, float pullProgress) {
+        if (this.getMainHandItem().getItem() instanceof BowItem bowItem) {
             if (AdditionMain.CONFIG.skeleton_bow_damaged)
-                this.getMainHandStack().damage(1, this, LivingEntity.getSlotForHand(ProjectileUtil.getHandPossiblyHolding(this, bowItem)));
-            if (AdditionMain.CONFIG.break_skeleton_bow_chance > 0.001F && this.getWorld().getRandom().nextFloat() <= AdditionMain.CONFIG.break_skeleton_bow_chance) {
-                this.getMainHandStack().damage(this.getMainHandStack().getMaxDamage(), this, LivingEntity.getSlotForHand(ProjectileUtil.getHandPossiblyHolding(this, bowItem)));
+                this.getMainHandItem().hurtAndBreak(1, this, LivingEntity.getSlotForHand(ProjectileUtil.getWeaponHoldingHand(this, bowItem)));
+            if (AdditionMain.CONFIG.break_skeleton_bow_chance > 0.001F && this.level().getRandom().nextFloat() <= AdditionMain.CONFIG.break_skeleton_bow_chance) {
+                this.getMainHandItem().hurtAndBreak(this.getMainHandItem().getMaxDamage(), this, LivingEntity.getSlotForHand(ProjectileUtil.getWeaponHoldingHand(this, bowItem)));
             }
-            if (this.getMainHandStack().isEmpty()) {
-                this.updateAttackType();
+            if (this.getMainHandItem().isEmpty()) {
+                this.reassessWeaponGoal();
                 return;
             }
         }
-        super.shootAt(target, pullProgress);
+        super.performRangedAttack(target, pullProgress);
     }
 
 }

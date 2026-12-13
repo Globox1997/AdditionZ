@@ -5,20 +5,20 @@ import net.additionz.network.packet.StampedePacket;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.ShieldItem;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.Holder;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ShieldItem;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 
@@ -32,46 +32,46 @@ public abstract class ShieldItemMixin extends Item {
     @Unique
     private int stampedeCooldown = 0;
 
-    public ShieldItemMixin(Settings settings) {
+    public ShieldItemMixin(Properties settings) {
         super(settings);
     }
 
     @Override
-    public void inventoryTick(ItemStack stack, World world, Entity entity, int slot, boolean selected) {
-        boolean offhand = entity instanceof PlayerEntity player && player.getOffHandStack() == stack;
-        if (world.isClient() && AdditionMain.CONFIG.stampede_enchantment && (selected || offhand) && stack.hasEnchantments()
-                && stack.getEnchantments().getEnchantments().stream().anyMatch(entry -> entry.matchesId(AdditionMain.STAMPEDE))) {
+    public void inventoryTick(ItemStack stack, Level world, Entity entity, int slot, boolean selected) {
+        boolean offhand = entity instanceof Player player && player.getOffhandItem() == stack;
+        if (world.isClientSide() && AdditionMain.CONFIG.stampede_enchantment && (selected || offhand) && stack.isEnchanted()
+                && stack.getEnchantments().keySet().stream().anyMatch(entry -> entry.is(AdditionMain.STAMPEDE))) {
             if (stampedeCooldown <= 0) {
-                if (entity instanceof PlayerEntity playerEntity) {
-                    if (playerEntity.isBlocking() && playerEntity.isOnGround() && MinecraftClient.getInstance().options.sprintKey.isPressed()) {
-                        Optional<RegistryEntry<Enchantment>> optional = stack.getEnchantments().getEnchantments().stream()
-                                .filter(entry -> entry.matchesId(AdditionMain.STAMPEDE)).findFirst();
+                if (entity instanceof Player playerEntity) {
+                    if (playerEntity.isBlocking() && playerEntity.onGround() && Minecraft.getInstance().options.keySprint.isDown()) {
+                        Optional<Holder<Enchantment>> optional = stack.getEnchantments().keySet().stream()
+                                .filter(entry -> entry.is(AdditionMain.STAMPEDE)).findFirst();
                         if (optional.isPresent() && !optional.isEmpty()) {
-                            int enchantmentLevel = EnchantmentHelper.getLevel(optional.get(), stack);
-                            Vec3d rotationVec3d = playerEntity.getRotationVector().multiply(1.0D, 0.1D, 1.0D).normalize();
+                            int enchantmentLevel = EnchantmentHelper.getItemEnchantmentLevel(optional.get(), stack);
+                            Vec3 rotationVec3d = playerEntity.getLookAngle().multiply(1.0D, 0.1D, 1.0D).normalize();
                             rotationVec3d = rotationVec3d.multiply(1.0D + (double) enchantmentLevel * 0.5D, 1.0D, 1.0D + (double) enchantmentLevel * 0.5D);
-                            playerEntity.addVelocity(rotationVec3d.x, Math.abs(rotationVec3d.y) + (double) enchantmentLevel * 0.1D, rotationVec3d.z);
-                            playerEntity.getItemCooldownManager().set(stack.getItem(), 120);
+                            playerEntity.push(rotationVec3d.x, Math.abs(rotationVec3d.y) + (double) enchantmentLevel * 0.1D, rotationVec3d.z);
+                            playerEntity.getCooldowns().addCooldown(stack.getItem(), 120);
                             stampedeCooldown = 120;
                         }
                     }
                 }
             } else {
                 if (stampedeCooldown >= 110) {
-                    List<Entity> list = world.getOtherEntities(entity, entity.getBoundingBox());
+                    List<Entity> list = world.getEntities(entity, entity.getBoundingBox());
                     if (!list.isEmpty()) {
                         for (Entity value : list)
                             if (value instanceof LivingEntity) {
-                                Optional<RegistryEntry<Enchantment>> optional = stack.getEnchantments().getEnchantments().stream()
-                                        .filter(entry -> entry.matchesId(AdditionMain.STAMPEDE)).findFirst();
+                                Optional<Holder<Enchantment>> optional = stack.getEnchantments().keySet().stream()
+                                        .filter(entry -> entry.is(AdditionMain.STAMPEDE)).findFirst();
                                 if (optional.isPresent() && !optional.isEmpty()) {
-                                    int enchantmentLevel = EnchantmentHelper.getLevel(optional.get(), stack);
+                                    int enchantmentLevel = EnchantmentHelper.getItemEnchantmentLevel(optional.get(), stack);
                                     ClientPlayNetworking.send(new StampedePacket(value.getId(), enchantmentLevel, offhand));
-                                    entity.setVelocity(0.0D, 0.0D, 0.0D);
+                                    entity.setDeltaMovement(0.0D, 0.0D, 0.0D);
                                     stampedeCooldown = 109;
                                 }
                             }
-                        world.playSound(entity.getX(), entity.getY(), entity.getZ(), SoundEvents.ITEM_SHIELD_BLOCK, SoundCategory.PLAYERS, 1.0f, 1.0f, true);
+                        world.playLocalSound(entity.getX(), entity.getY(), entity.getZ(), SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 1.0f, 1.0f, true);
                     }
                 }
                 stampedeCooldown--;

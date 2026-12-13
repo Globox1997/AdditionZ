@@ -1,11 +1,11 @@
 package net.additionz.mixin;
 
 import net.additionz.access.TradeOfferAccess;
-import net.minecraft.village.TradeOffer;
+import net.minecraft.world.item.trading.MerchantOffer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 
-@Mixin(TradeOffer.class)
+@Mixin(MerchantOffer.class)
 public class TradeOfferMixin implements TradeOfferAccess {
 
     @Unique

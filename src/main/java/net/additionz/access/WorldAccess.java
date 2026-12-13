@@ -1,9 +1,8 @@
 package net.additionz.access;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
-
-import net.minecraft.entity.EntityType;
-import net.minecraft.util.math.BlockPos;
 
 public interface WorldAccess {
 

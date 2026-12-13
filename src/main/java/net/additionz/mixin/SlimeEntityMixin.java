@@ -7,20 +7,20 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import net.additionz.AdditionMain;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.mob.MagmaCubeEntity;
-import net.minecraft.entity.mob.SlimeEntity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.MagmaCube;
+import net.minecraft.world.entity.monster.Slime;
 
-@Mixin(SlimeEntity.class)
+@Mixin(Slime.class)
 public abstract class SlimeEntityMixin {
 
     @Shadow
     public abstract int getSize();
 
-    @Inject(method = "damage", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/mob/SlimeEntity;playSound(Lnet/minecraft/sound/SoundEvent;FF)V"))
+    @Inject(method = "dealDamage", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/monster/Slime;playSound(Lnet/minecraft/sounds/SoundEvent;FF)V"))
     private void damageMixin(LivingEntity target, CallbackInfo info) {
-        if ((Object) this instanceof MagmaCubeEntity && AdditionMain.CONFIG.magma_cube_fire_ticks > 0) {
-            target.setOnFireForTicks(this.getSize() * AdditionMain.CONFIG.magma_cube_fire_ticks);
+        if ((Object) this instanceof MagmaCube && AdditionMain.CONFIG.magma_cube_fire_ticks > 0) {
+            target.igniteForTicks(this.getSize() * AdditionMain.CONFIG.magma_cube_fire_ticks);
         }
     }
 }

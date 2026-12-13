@@ -7,24 +7,24 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import net.additionz.AdditionMain;
 import net.additionz.util.ChainmailUtil;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.mob.GuardianEntity;
-import net.minecraft.entity.mob.HostileEntity;
-import net.minecraft.world.World;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Guardian;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.level.Level;
 
-@Mixin(GuardianEntity.class)
-public abstract class GuardianEntityMixin extends HostileEntity {
+@Mixin(Guardian.class)
+public abstract class GuardianEntityMixin extends Monster {
 
-    public GuardianEntityMixin(EntityType<? extends HostileEntity> entityType, World world) {
+    public GuardianEntityMixin(EntityType<? extends Monster> entityType, Level world) {
         super(entityType, world);
     }
 
-    @Inject(method = "damage", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/LivingEntity;damage(Lnet/minecraft/entity/damage/DamageSource;F)Z"), cancellable = true)
+    @Inject(method = "hurt", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;hurt(Lnet/minecraft/world/damagesource/DamageSource;F)Z"), cancellable = true)
     private void damageMixin(DamageSource source, float amount, CallbackInfoReturnable<Boolean> info) {
-        if (AdditionMain.CONFIG.chainmail_spike_protection && ChainmailUtil.wearsChainmail((LivingEntity) source.getSource())) {
-            info.setReturnValue(super.damage(source, amount));
+        if (AdditionMain.CONFIG.chainmail_spike_protection && ChainmailUtil.wearsChainmail((LivingEntity) source.getDirectEntity())) {
+            info.setReturnValue(super.hurt(source, amount));
         }
     }
 }

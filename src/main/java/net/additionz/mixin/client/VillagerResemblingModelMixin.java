@@ -8,11 +8,11 @@ import org.spongepowered.asm.mixin.Shadow;
 import net.additionz.access.VillagerAccess;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.render.entity.model.VillagerResemblingModel;
+import net.minecraft.client.model.VillagerModel;
+import net.minecraft.client.model.geom.ModelPart;
 
 @Environment(EnvType.CLIENT)
-@Mixin(VillagerResemblingModel.class)
+@Mixin(VillagerModel.class)
 public abstract class VillagerResemblingModelMixin implements VillagerAccess {
 
     @Shadow

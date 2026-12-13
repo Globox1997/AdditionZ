@@ -9,56 +9,56 @@ import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 
 import net.additionz.AdditionMain;
 import net.additionz.access.WorldAccess;
-import net.minecraft.block.BlockState;
-import net.minecraft.entity.EntityData;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.SpawnGroup;
-import net.minecraft.entity.SpawnReason;
-import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.SpawnHelper;
-import net.minecraft.world.SpawnHelper.Checker;
-import net.minecraft.world.biome.SpawnSettings;
-import net.minecraft.world.chunk.Chunk;
-import net.minecraft.world.gen.StructureAccessor;
-import net.minecraft.world.gen.chunk.ChunkGenerator;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.SpawnGroupData;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.NaturalSpawner;
+import net.minecraft.world.level.NaturalSpawner.SpawnPredicate;
+import net.minecraft.world.level.StructureManager;
+import net.minecraft.world.level.biome.MobSpawnSettings;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.ChunkGenerator;
 
-@Mixin(SpawnHelper.class)
+@Mixin(NaturalSpawner.class)
 public class SpawnHelperMixin {
 
-    @Inject(method = "Lnet/minecraft/world/SpawnHelper;spawnEntitiesInChunk(Lnet/minecraft/entity/SpawnGroup;Lnet/minecraft/server/world/ServerWorld;Lnet/minecraft/world/chunk/Chunk;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/world/SpawnHelper$Checker;Lnet/minecraft/world/SpawnHelper$Runner;)V", at = @At("HEAD"))
-    private static void spawnEntitiesInChunkStartMixin(SpawnGroup group, ServerWorld world, Chunk chunk, BlockPos pos, Checker checker, SpawnHelper.Runner runner, CallbackInfo info) {
-        if (group.isRare() && AdditionMain.CONFIG.passive_entity_group_spawn) {
+    @Inject(method = "spawnCategoryForPosition(Lnet/minecraft/world/entity/MobCategory;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/NaturalSpawner$SpawnPredicate;Lnet/minecraft/world/level/NaturalSpawner$AfterSpawnCallback;)V", at = @At("HEAD"))
+    private static void spawnEntitiesInChunkStartMixin(MobCategory group, ServerLevel world, ChunkAccess chunk, BlockPos pos, SpawnPredicate checker, NaturalSpawner.AfterSpawnCallback runner, CallbackInfo info) {
+        if (group.isPersistent() && AdditionMain.CONFIG.passive_entity_group_spawn) {
             ((WorldAccess) world).setLastSpawnBlockPos(null);
             ((WorldAccess) world).setLastSpawnEntityType(null);
         }
     }
 
-    @Inject(method = "Lnet/minecraft/world/SpawnHelper;spawnEntitiesInChunk(Lnet/minecraft/entity/SpawnGroup;Lnet/minecraft/server/world/ServerWorld;Lnet/minecraft/world/chunk/Chunk;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/world/SpawnHelper$Checker;Lnet/minecraft/world/SpawnHelper$Runner;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/world/ServerWorld;spawnEntityAndPassengers(Lnet/minecraft/entity/Entity;)V"), locals = LocalCapture.CAPTURE_FAILSOFT)
-    private static void spawnEntitiesInChunkMixin(SpawnGroup group, ServerWorld world, Chunk chunk, BlockPos pos, Checker checker, SpawnHelper.Runner runner, CallbackInfo info,
-            StructureAccessor structureAccessor, ChunkGenerator chunkGenerator, int i, BlockState blockState, BlockPos.Mutable mutable, int j, int k, int l, int m, int n,
-            SpawnSettings.SpawnEntry spawnEntry, EntityData entityData, int o, int p, int q, double d, double e, PlayerEntity playerEntity, double f, MobEntity mobEntity) {
-        if (group.isRare() && AdditionMain.CONFIG.passive_entity_group_spawn) {
-            ((WorldAccess) world).setLastSpawnBlockPos(mobEntity.getBlockPos());
+    @Inject(method = "spawnCategoryForPosition(Lnet/minecraft/world/entity/MobCategory;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/NaturalSpawner$SpawnPredicate;Lnet/minecraft/world/level/NaturalSpawner$AfterSpawnCallback;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;addFreshEntityWithPassengers(Lnet/minecraft/world/entity/Entity;)V"), locals = LocalCapture.CAPTURE_FAILSOFT)
+    private static void spawnEntitiesInChunkMixin(MobCategory group, ServerLevel world, ChunkAccess chunk, BlockPos pos, SpawnPredicate checker, NaturalSpawner.AfterSpawnCallback runner, CallbackInfo info,
+            StructureManager structureAccessor, ChunkGenerator chunkGenerator, int i, BlockState blockState, BlockPos.MutableBlockPos mutable, int j, int k, int l, int m, int n,
+            MobSpawnSettings.SpawnerData spawnEntry, SpawnGroupData entityData, int o, int p, int q, double d, double e, Player playerEntity, double f, Mob mobEntity) {
+        if (group.isPersistent() && AdditionMain.CONFIG.passive_entity_group_spawn) {
+            ((WorldAccess) world).setLastSpawnBlockPos(mobEntity.blockPosition());
         }
     }
 
-    @Inject(method = "Lnet/minecraft/world/SpawnHelper;spawnEntitiesInChunk(Lnet/minecraft/entity/SpawnGroup;Lnet/minecraft/server/world/ServerWorld;Lnet/minecraft/world/chunk/Chunk;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/world/SpawnHelper$Checker;Lnet/minecraft/world/SpawnHelper$Runner;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/SpawnHelper;canSpawn(Lnet/minecraft/server/world/ServerWorld;Lnet/minecraft/entity/SpawnGroup;Lnet/minecraft/world/gen/StructureAccessor;Lnet/minecraft/world/gen/chunk/ChunkGenerator;Lnet/minecraft/world/biome/SpawnSettings$SpawnEntry;Lnet/minecraft/util/math/BlockPos$Mutable;D)Z"), locals = LocalCapture.CAPTURE_FAILSOFT)
-    private static void spawnEntitiesInChunkMixin(SpawnGroup group, ServerWorld world, Chunk chunk, BlockPos pos, Checker checker, SpawnHelper.Runner runner, CallbackInfo info,
-            StructureAccessor structureAccessor, ChunkGenerator chunkGenerator, int i, BlockState blockState, BlockPos.Mutable mutable, int j, int k, int l, int m, int n,
-            SpawnSettings.SpawnEntry spawnEntry, EntityData entityData, int o, int p, int q) {
-        if (group.isRare() && AdditionMain.CONFIG.passive_entity_group_spawn ) {
+    @Inject(method = "spawnCategoryForPosition(Lnet/minecraft/world/entity/MobCategory;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/NaturalSpawner$SpawnPredicate;Lnet/minecraft/world/level/NaturalSpawner$AfterSpawnCallback;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/NaturalSpawner;isValidSpawnPostitionForType(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/MobCategory;Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/world/level/biome/MobSpawnSettings$SpawnerData;Lnet/minecraft/core/BlockPos$MutableBlockPos;D)Z"), locals = LocalCapture.CAPTURE_FAILSOFT)
+    private static void spawnEntitiesInChunkMixin(MobCategory group, ServerLevel world, ChunkAccess chunk, BlockPos pos, SpawnPredicate checker, NaturalSpawner.AfterSpawnCallback runner, CallbackInfo info,
+            StructureManager structureAccessor, ChunkGenerator chunkGenerator, int i, BlockState blockState, BlockPos.MutableBlockPos mutable, int j, int k, int l, int m, int n,
+            MobSpawnSettings.SpawnerData spawnEntry, SpawnGroupData entityData, int o, int p, int q) {
+        if (group.isPersistent() && AdditionMain.CONFIG.passive_entity_group_spawn ) {
             if (((WorldAccess) world).getLastSpawnEntityType() == null || !((WorldAccess) world).getLastSpawnEntityType().equals(spawnEntry.type)) {
                 ((WorldAccess) world).setLastSpawnBlockPos(null);
                 ((WorldAccess) world).setLastSpawnEntityType(spawnEntry.type);
-            } else if (p < spawnEntry.minGroupSize && q == o - 1 && ((WorldAccess) world).getLastSpawnBlockPos() != null) {
-                MobEntity mobEntity2 = SpawnHelperMixin.createMob(world, spawnEntry.type);
+            } else if (p < spawnEntry.minCount && q == o - 1 && ((WorldAccess) world).getLastSpawnBlockPos() != null) {
+                Mob mobEntity2 = SpawnHelperMixin.getMobForSpawn(world, spawnEntry.type);
                 if (mobEntity2 != null && !AdditionMain.CONFIG.passive_entity_group_spawn_exclude.contains(mobEntity2.getType().toString().replace("entity.", "").replace(".", ":")) ) {
-                    mobEntity2.refreshPositionAndAngles(((WorldAccess) world).getLastSpawnBlockPos(), world.getRandom().nextFloat() * 360.0F, 0.0F);
-                    mobEntity2.initialize(world, world.getLocalDifficulty(mobEntity2.getBlockPos()), SpawnReason.NATURAL, entityData);
-                    world.spawnEntityAndPassengers(mobEntity2);
+                    mobEntity2.moveTo(((WorldAccess) world).getLastSpawnBlockPos(), world.getRandom().nextFloat() * 360.0F, 0.0F);
+                    mobEntity2.finalizeSpawn(world, world.getCurrentDifficultyAt(mobEntity2.blockPosition()), MobSpawnType.NATURAL, entityData);
+                    world.addFreshEntityWithPassengers(mobEntity2);
                 }
             }
 
@@ -66,7 +66,7 @@ public class SpawnHelperMixin {
     }
 
     @Shadow
-    private static MobEntity createMob(ServerWorld world, EntityType<?> type) {
+    private static Mob getMobForSpawn(ServerLevel world, EntityType<?> type) {
         return null;
     }
 

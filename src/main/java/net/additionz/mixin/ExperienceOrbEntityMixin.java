@@ -6,14 +6,14 @@ import org.spongepowered.asm.mixin.injection.At;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 
 import net.additionz.util.ChainmailUtil;
-import net.minecraft.entity.ExperienceOrbEntity;
-import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.ExperienceOrb;
 
-@Mixin(ExperienceOrbEntity.class)
+@Mixin(ExperienceOrb.class)
 public class ExperienceOrbEntityMixin {
 
-    @ModifyReturnValue(method = "repairPlayerGears", at = @At("RETURN"))
-    private int repairPlayerGearsMixin(int amount, ServerPlayerEntity player, int originalAmount) {
+    @ModifyReturnValue(method = "repairPlayerItems", at = @At("RETURN"))
+    private int repairPlayerGearsMixin(int amount, ServerPlayer player, int originalAmount) {
         return amount > 0 ? ChainmailUtil.repairLinings(player, amount) : amount;
     }
 }

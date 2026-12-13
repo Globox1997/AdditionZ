@@ -10,50 +10,50 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 
 import net.additionz.AdditionMain;
-import net.minecraft.entity.EntityData;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.SpawnReason;
-import net.minecraft.entity.data.TrackedData;
-import net.minecraft.entity.mob.CreeperEntity;
-import net.minecraft.entity.mob.HostileEntity;
-import net.minecraft.world.LocalDifficulty;
-import net.minecraft.world.ServerWorldAccess;
-import net.minecraft.world.World;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.world.DifficultyInstance;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.SpawnGroupData;
+import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ServerLevelAccessor;
 
-@Mixin(CreeperEntity.class)
-public abstract class CreeperEntityMixin extends HostileEntity {
+@Mixin(Creeper.class)
+public abstract class CreeperEntityMixin extends Monster {
 
     @Shadow
     @Mutable
     @Final
-    private static TrackedData<Boolean> CHARGED;
+    private static EntityDataAccessor<Boolean> DATA_IS_POWERED;
     @Shadow
     private int explosionRadius;
 
-    public CreeperEntityMixin(EntityType<? extends HostileEntity> entityType, World world) {
+    public CreeperEntityMixin(EntityType<? extends Monster> entityType, Level world) {
         super(entityType, world);
     }
 
     @Override
-    public EntityData initialize(ServerWorldAccess world, LocalDifficulty difficulty, SpawnReason spawnReason, EntityData entityData) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, MobSpawnType spawnReason, SpawnGroupData entityData) {
         if (AdditionMain.CONFIG.charged_creeper_spawn_chance > 0.001F && world.getRandom().nextFloat() <= AdditionMain.CONFIG.charged_creeper_spawn_chance) {
-            this.dataTracker.set(CHARGED, true);
+            this.entityData.set(DATA_IS_POWERED, true);
         }
-        return super.initialize(world, difficulty, spawnReason, entityData);
+        return super.finalizeSpawn(world, difficulty, spawnReason, entityData);
     }
 
-    @Inject(method = "explode", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;createExplosion(Lnet/minecraft/entity/Entity;DDDFLnet/minecraft/world/World$ExplosionSourceType;)Lnet/minecraft/world/explosion/Explosion;"), cancellable = true, locals = LocalCapture.CAPTURE_FAILSOFT)
+    @Inject(method = "explodeCreeper", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;explode(Lnet/minecraft/world/entity/Entity;DDDFLnet/minecraft/world/level/Level$ExplosionInteraction;)Lnet/minecraft/world/level/Explosion;"), cancellable = true, locals = LocalCapture.CAPTURE_FAILSOFT)
     private void explode(CallbackInfo info, float f) {
         if (AdditionMain.CONFIG.creeper_on_fire && this.isOnFire()) {
-            this.getWorld().createExplosion(this, this.getX(), this.getY(), this.getZ(), (float) this.explosionRadius * f, true, World.ExplosionSourceType.MOB);
+            this.level().explode(this, this.getX(), this.getY(), this.getZ(), (float) this.explosionRadius * f, true, Level.ExplosionInteraction.MOB);
             this.discard();
-            this.spawnEffectsCloud();
+            this.spawnLingeringCloud();
             info.cancel();
         }
     }
 
     @Shadow
-    private void spawnEffectsCloud() {
+    private void spawnLingeringCloud() {
     }
 
 }

@@ -7,21 +7,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import net.additionz.AdditionMain;
 import net.additionz.util.ChainmailUtil;
-import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.entity.passive.PufferfishEntity;
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.animal.Pufferfish;
+import net.minecraft.world.entity.player.Player;
 
-@Mixin(PufferfishEntity.class)
+@Mixin(Pufferfish.class)
 public class PufferfishEntityMixin {
 
-    @Inject(method = "onPlayerCollision", at = @At("HEAD"), cancellable = true)
-    private void onPlayerCollisionMixin(PlayerEntity player, CallbackInfo info) {
+    @Inject(method = "playerTouch", at = @At("HEAD"), cancellable = true)
+    private void onPlayerCollisionMixin(Player player, CallbackInfo info) {
         if (AdditionMain.CONFIG.chainmail_spike_protection && ChainmailUtil.wearsChainmail(player))
             info.cancel();
     }
 
-    @Inject(method = "sting", at = @At("HEAD"), cancellable = true)
-    private void stingMixin(MobEntity mob, CallbackInfo info) {
+    @Inject(method = "touch", at = @At("HEAD"), cancellable = true)
+    private void stingMixin(Mob mob, CallbackInfo info) {
         if (AdditionMain.CONFIG.chainmail_spike_protection && ChainmailUtil.wearsChainmail(mob))
             info.cancel();
     }

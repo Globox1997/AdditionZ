@@ -1,16 +1,15 @@
 package net.additionz.mixin.accessor;
 
+import net.minecraft.world.entity.Mob;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-import net.minecraft.entity.mob.MobEntity;
-
-@Mixin(MobEntity.class)
+@Mixin(Mob.class)
 public interface MobEntityAccess {
 
-    @Accessor("experiencePoints")
+    @Accessor("xpReward")
     public int getExperiencePoints();
 
-    @Accessor("experiencePoints")
+    @Accessor("xpReward")
     public void setExperiencePoints(int experiencePoints);
 }

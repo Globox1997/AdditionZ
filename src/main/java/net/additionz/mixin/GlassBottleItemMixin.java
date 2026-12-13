@@ -6,20 +6,20 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import net.additionz.AdditionMain;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.GlassBottleItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Hand;
-import net.minecraft.util.TypedActionResult;
-import net.minecraft.world.World;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BottleItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 
-@Mixin(GlassBottleItem.class)
+@Mixin(BottleItem.class)
 public class GlassBottleItemMixin {
 
-    @Inject(method = "use", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/TypedActionResult;success(Ljava/lang/Object;Z)Lnet/minecraft/util/TypedActionResult;", ordinal = 1))
-    private void useMixin(World world, PlayerEntity user, Hand hand, CallbackInfoReturnable<TypedActionResult<ItemStack>> info) {
-        if (user.isSubmergedInWater() && user.getAir() < user.getMaxAir()) {
-            user.setAir(user.getAir() + AdditionMain.CONFIG.botte_air_amount > user.getMaxAir() ? user.getMaxAir() : user.getAir() + AdditionMain.CONFIG.botte_air_amount);
+    @Inject(method = "use", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/InteractionResultHolder;sidedSuccess(Ljava/lang/Object;Z)Lnet/minecraft/world/InteractionResultHolder;", ordinal = 1))
+    private void useMixin(Level world, Player user, InteractionHand hand, CallbackInfoReturnable<InteractionResultHolder<ItemStack>> info) {
+        if (user.isUnderWater() && user.getAirSupply() < user.getMaxAirSupply()) {
+            user.setAirSupply(user.getAirSupply() + AdditionMain.CONFIG.botte_air_amount > user.getMaxAirSupply() ? user.getMaxAirSupply() : user.getAirSupply() + AdditionMain.CONFIG.botte_air_amount);
         }
     }
 }

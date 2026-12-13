@@ -3,43 +3,43 @@ package net.additionz.util;
 import net.additionz.AdditionMain;
 import net.additionz.mixin.accessor.ItemFrameEntityAccess;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.decoration.ItemFrameEntity;
-import net.minecraft.item.AxeItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.ActionResult;
-import net.minecraft.world.WorldEvents;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.item.AxeItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.LevelEvent;
 
 public class ItemFrameUtil {
 
     public static void init() {
         UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
-            if (!AdditionMain.CONFIG.item_frame_honeycomb_lock || player.isSpectator() || !(entity instanceof ItemFrameEntity itemFrameEntity)) {
-                return ActionResult.PASS;
+            if (!AdditionMain.CONFIG.item_frame_honeycomb_lock || player.isSpectator() || !(entity instanceof ItemFrame itemFrameEntity)) {
+                return InteractionResult.PASS;
             }
-            ItemStack stack = player.getStackInHand(hand);
+            ItemStack stack = player.getItemInHand(hand);
             ItemFrameEntityAccess itemFrameAccess = (ItemFrameEntityAccess) itemFrameEntity;
-            if (stack.isOf(Items.HONEYCOMB) && !itemFrameEntity.getHeldItemStack().isEmpty() && !itemFrameAccess.isFixed()) {
-                if (!world.isClient()) {
+            if (stack.is(Items.HONEYCOMB) && !itemFrameEntity.getItem().isEmpty() && !itemFrameAccess.isFixed()) {
+                if (!world.isClientSide()) {
                     itemFrameAccess.setFixed(true);
-                    stack.decrementUnlessCreative(1, player);
-                    world.syncWorldEvent(null, WorldEvents.BLOCK_WAXED, itemFrameEntity.getBlockPos(), 0);
+                    stack.consume(1, player);
+                    world.levelEvent(null, LevelEvent.PARTICLES_AND_SOUND_WAX_ON, itemFrameEntity.blockPosition(), 0);
                 }
-                return ActionResult.success(world.isClient());
+                return InteractionResult.sidedSuccess(world.isClientSide());
             }
             if (stack.getItem() instanceof AxeItem && itemFrameAccess.isFixed()) {
-                if (!world.isClient()) {
+                if (!world.isClientSide()) {
                     itemFrameAccess.setFixed(false);
-                    stack.damage(1, player, LivingEntity.getSlotForHand(hand));
-                    world.playSound(null, itemFrameEntity.getBlockPos(), SoundEvents.ITEM_AXE_WAX_OFF, SoundCategory.BLOCKS, 1.0F, 1.0F);
-                    world.syncWorldEvent(null, WorldEvents.WAX_REMOVED, itemFrameEntity.getBlockPos(), 0);
+                    stack.hurtAndBreak(1, player, LivingEntity.getSlotForHand(hand));
+                    world.playSound(null, itemFrameEntity.blockPosition(), SoundEvents.AXE_WAX_OFF, SoundSource.BLOCKS, 1.0F, 1.0F);
+                    world.levelEvent(null, LevelEvent.PARTICLES_WAX_OFF, itemFrameEntity.blockPosition(), 0);
                 }
-                return ActionResult.success(world.isClient());
+                return InteractionResult.sidedSuccess(world.isClientSide());
             }
-            return ActionResult.PASS;
+            return InteractionResult.PASS;
         });
     }
 }

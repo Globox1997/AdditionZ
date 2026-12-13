@@ -1,36 +1,35 @@
 package net.additionz.misc;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.additionz.util.VillagerModelUtil;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.entity.feature.FeatureRenderer;
-import net.minecraft.client.render.entity.feature.FeatureRendererContext;
-import net.minecraft.client.render.entity.model.VillagerResemblingModel;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.passive.VillagerEntity;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.model.VillagerModel;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.RenderLayerParent;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.npc.Villager;
 
 @Environment(EnvType.CLIENT)
-public class VillagerEntitySleepingFeatureRenderer extends FeatureRenderer<VillagerEntity, VillagerResemblingModel<VillagerEntity>> {
+public class VillagerEntitySleepingFeatureRenderer extends RenderLayer<Villager, VillagerModel<Villager>> {
 
-    private static final RenderLayer EYE_LAYER = RenderLayer.getEntityCutoutNoCull(Identifier.of("additionz", "textures/entity/sleeping_villager_eyes.png"));
+    private static final RenderType EYE_LAYER = RenderType.entityCutoutNoCull(ResourceLocation.fromNamespaceAndPath("additionz", "textures/entity/sleeping_villager_eyes.png"));
 
-    public VillagerEntitySleepingFeatureRenderer(FeatureRendererContext<VillagerEntity, VillagerResemblingModel<VillagerEntity>> featureRendererContext) {
+    public VillagerEntitySleepingFeatureRenderer(RenderLayerParent<Villager, VillagerModel<Villager>> featureRendererContext) {
         super(featureRendererContext);
     }
 
     @Override
-    public void render(MatrixStack matrixStack, VertexConsumerProvider vertexConsumerProvider, int i, VillagerEntity villagerEntity, float f, float g, float h, float j, float k, float l) {
+    public void render(PoseStack matrixStack, MultiBufferSource vertexConsumerProvider, int i, Villager villagerEntity, float f, float g, float h, float j, float k, float l) {
         if (villagerEntity.isSleeping() && !VillagerModelUtil.hasCustomModel()) {
             VertexConsumer vertexConsumer = vertexConsumerProvider.getBuffer(EYE_LAYER);
             RenderSystem.enableBlend();
-            this.getContextModel().render(matrixStack, vertexConsumer, i, OverlayTexture.DEFAULT_UV, 15728640);
+            this.getParentModel().renderToBuffer(matrixStack, vertexConsumer, i, OverlayTexture.NO_OVERLAY, 15728640);
             RenderSystem.disableBlend();
         }
     }

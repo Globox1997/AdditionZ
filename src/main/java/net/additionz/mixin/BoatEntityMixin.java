@@ -10,43 +10,43 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import net.additionz.AdditionMain;
-import net.minecraft.block.BlockState;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.vehicle.BoatEntity;
-import net.minecraft.entity.vehicle.BoatEntity.Location;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.vehicle.Boat;
+import net.minecraft.world.entity.vehicle.Boat.Status;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 
-@Mixin(BoatEntity.class)
+@Mixin(Boat.class)
 public abstract class BoatEntityMixin extends Entity {
 
     @Shadow
-    private float nearbySlipperiness;
+    private float landFriction;
 
-    public BoatEntityMixin(EntityType<?> type, World world) {
+    public BoatEntityMixin(EntityType<?> type, Level world) {
         super(type, world);
     }
 
-    @Inject(method = "fall", at = @At("HEAD"))
+    @Inject(method = "checkFallDamage", at = @At("HEAD"))
     protected void fallMixin(double heightDifference, boolean onGround, BlockState state, BlockPos landedPosition, CallbackInfo info) {
-        if (!this.getWorld().isClient() && onGround && this.fallDistance > 4.0f && AdditionMain.CONFIG.boat_fall_damage_nerf && this.hasPassengers()) {
-            List<Entity> passengers = this.getPassengerList();
+        if (!this.level().isClientSide() && onGround && this.fallDistance > 4.0f && AdditionMain.CONFIG.boat_fall_damage_nerf && this.isVehicle()) {
+            List<Entity> passengers = this.getPassengers();
             if (!passengers.isEmpty()) {
                 for (int i = 0; i < passengers.size(); i++) {
                     if (passengers.get(i) instanceof LivingEntity) {
-                        passengers.get(i).handleFallDamage(fallDistance, 1.0f, this.getDamageSources().fall());
+                        passengers.get(i).causeFallDamage(fallDistance, 1.0f, this.damageSources().fall());
                     }
                 }
             }
         }
     }
 
-    @Inject(method = "checkLocation", at = @At(value = "RETURN", ordinal = 2))
-    private void checkLocationMixin(CallbackInfoReturnable<Location> info) {
+    @Inject(method = "getStatus", at = @At(value = "RETURN", ordinal = 2))
+    private void checkLocationMixin(CallbackInfoReturnable<Status> info) {
         if (AdditionMain.CONFIG.boat_fall_damage_nerf) {
-            this.nearbySlipperiness = 0.6f;
+            this.landFriction = 0.6f;
         }
     }
 

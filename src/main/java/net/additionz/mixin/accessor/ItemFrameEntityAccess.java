@@ -1,10 +1,10 @@
 package net.additionz.mixin.accessor;
 
-import net.minecraft.entity.decoration.ItemFrameEntity;
+import net.minecraft.world.entity.decoration.ItemFrame;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-@Mixin(ItemFrameEntity.class)
+@Mixin(ItemFrame.class)
 public interface ItemFrameEntityAccess {
 
     @Accessor("fixed")

@@ -9,20 +9,20 @@ import com.mojang.serialization.JsonOps;
 import net.additionz.AdditionMain;
 import net.additionz.access.TradeOfferAccess;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
-import net.minecraft.component.ComponentChanges;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.predicate.ComponentPredicate;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.RegistryWrapper;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.Util;
-import net.minecraft.util.math.random.Random;
-import net.minecraft.village.TradeOffer;
-import net.minecraft.village.TradedItem;
-import net.minecraft.village.VillagerProfession;
+import net.minecraft.Util;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.core.component.DataComponentPredicate;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.trading.ItemCost;
+import net.minecraft.world.item.trading.MerchantOffer;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.InputStream;
@@ -34,17 +34,17 @@ public class TradeOfferLoader implements SimpleSynchronousResourceReloadListener
     private static final String WANDERING_TRADER = "wandering_trader";
 
     @Override
-    public Identifier getFabricId() {
+    public ResourceLocation getFabricId() {
         return AdditionMain.identifierOf("trade_offer_loader");
     }
 
     @Override
-    public void reload(ResourceManager resourceManager) {
+    public void onResourceManagerReload(ResourceManager resourceManager) {
         AdditionMain.TRADE_MAP.clear();
         AdditionMain.WANDERING_TRADER_TRADE_MAP.clear();
 
-        resourceManager.findResources("villager_trades", id -> id.getPath().endsWith(".json")).forEach((id, resourceRef) -> {
-            try (InputStream stream = resourceRef.getInputStream()) {
+        resourceManager.listResources("villager_trades", id -> id.getPath().endsWith(".json")).forEach((id, resourceRef) -> {
+            try (InputStream stream = resourceRef.open()) {
                 JsonObject root = JsonParser.parseReader(new InputStreamReader(stream)).getAsJsonObject();
                 parseFile(id.toString(), root);
             } catch (Exception e) {
@@ -136,8 +136,8 @@ public class TradeOfferLoader implements SimpleSynchronousResourceReloadListener
                 return;
             }
 
-            Identifier itemIdentifier = Identifier.tryParse(itemId);
-            Item item = itemIdentifier != null ? Registries.ITEM.get(itemIdentifier) : Items.AIR;
+            ResourceLocation itemIdentifier = ResourceLocation.tryParse(itemId);
+            Item item = itemIdentifier != null ? BuiltInRegistries.ITEM.get(itemIdentifier) : Items.AIR;
             if (item == Items.AIR) {
                 AdditionMain.LOGGER.warn("{} – unknown item '{}' for {}/{}, skipping.", fileId, itemId, professionKey, level);
                 return;
@@ -150,7 +150,7 @@ public class TradeOfferLoader implements SimpleSynchronousResourceReloadListener
         }
     }
 
-    public static List<TradeOffer> getTradesForProfession(VillagerProfession profession, int level, RegistryWrapper.WrapperLookup registries, Random random) {
+    public static List<MerchantOffer> getTradesForProfession(VillagerProfession profession, int level, HolderLookup.Provider registries, RandomSource random) {
         Map<Integer, LevelTrades> levelMap = AdditionMain.TRADE_MAP.get(profession);
         if (levelMap == null) {
             return Collections.emptyList();
@@ -158,25 +158,25 @@ public class TradeOfferLoader implements SimpleSynchronousResourceReloadListener
         return getTrades(levelMap.get(level), registries, random);
     }
 
-    public static List<TradeOffer> getWanderingTraderTrades(RegistryWrapper.WrapperLookup registries, Random random) {
-        List<TradeOffer> offers = new ArrayList<>();
+    public static List<MerchantOffer> getWanderingTraderTrades(HolderLookup.Provider registries, RandomSource random) {
+        List<MerchantOffer> offers = new ArrayList<>();
         for (LevelTrades levelTrades : new TreeMap<>(AdditionMain.WANDERING_TRADER_TRADE_MAP).values()) {
             offers.addAll(getTrades(levelTrades, registries, random));
         }
         return offers;
     }
 
-    private static List<TradeOffer> getTrades(@Nullable LevelTrades levelTrades, RegistryWrapper.WrapperLookup registries, Random random) {
+    private static List<MerchantOffer> getTrades(@Nullable LevelTrades levelTrades, HolderLookup.Provider registries, RandomSource random) {
         if (levelTrades == null || levelTrades.trades.isEmpty()) {
             return Collections.emptyList();
         }
         List<TradeOfferData> dataList = levelTrades.trades;
         if (levelTrades.count >= 0 && levelTrades.count < dataList.size()) {
-            dataList = Util.copyShuffled(dataList.stream(), random).subList(0, levelTrades.count);
+            dataList = Util.toShuffledList(dataList.stream(), random).subList(0, levelTrades.count);
         }
-        List<TradeOffer> offers = new ArrayList<>();
+        List<MerchantOffer> offers = new ArrayList<>();
         for (TradeOfferData tradeOfferData : dataList) {
-            TradeOffer tradeOffer = tradeOfferData.toTradeOffer(registries);
+            MerchantOffer tradeOffer = tradeOfferData.toTradeOffer(registries);
             if (tradeOffer != null) {
                 offers.add(tradeOffer);
             }
@@ -185,11 +185,11 @@ public class TradeOfferLoader implements SimpleSynchronousResourceReloadListener
     }
 
     private static Optional<VillagerProfession> resolveProfession(String name) {
-        Identifier identifier = Identifier.tryParse(name);
+        ResourceLocation identifier = ResourceLocation.tryParse(name);
         if (identifier == null) {
             return Optional.empty();
         }
-        return Registries.VILLAGER_PROFESSION.getOrEmpty(identifier);
+        return BuiltInRegistries.VILLAGER_PROFESSION.getOptional(identifier);
     }
 
     private static String requireString(JsonObject obj, String key) {
@@ -238,28 +238,28 @@ public class TradeOfferLoader implements SimpleSynchronousResourceReloadListener
         }
 
         @Nullable
-        public TradeOffer toTradeOffer(RegistryWrapper.WrapperLookup registries) {
-            ComponentChanges componentChanges = ComponentChanges.EMPTY;
+        public MerchantOffer toTradeOffer(HolderLookup.Provider registries) {
+            DataComponentPatch componentChanges = DataComponentPatch.EMPTY;
             if (this.components != null) {
-                DataResult<ComponentChanges> result = ComponentChanges.CODEC.parse(registries.getOps(JsonOps.INSTANCE), this.components);
+                DataResult<DataComponentPatch> result = DataComponentPatch.CODEC.parse(registries.createSerializationContext(JsonOps.INSTANCE), this.components);
                 if (result.error().isPresent()) {
-                    AdditionMain.LOGGER.warn("Invalid components for villager trade item {}: {}", Registries.ITEM.getId(this.item), result.error().get().message());
+                    AdditionMain.LOGGER.warn("Invalid components for villager trade item {}: {}", BuiltInRegistries.ITEM.getKey(this.item), result.error().get().message());
                     return null;
                 }
                 componentChanges = result.getOrThrow();
             }
 
-            TradeOffer tradeOffer;
+            MerchantOffer tradeOffer;
             if (type.equals("buy")) {
-                TradedItem playerInput = componentChanges.isEmpty() ? new TradedItem(item, count)
-                        : new TradedItem(item.getRegistryEntry(), count, ComponentPredicate.of(componentChanges.toAddedRemovedPair().added()));
+                ItemCost playerInput = componentChanges.isEmpty() ? new ItemCost(item, count)
+                        : new ItemCost(item.builtInRegistryHolder(), count, DataComponentPredicate.allOf(componentChanges.split().added()));
                 ItemStack emeraldOut = new ItemStack(Items.EMERALD, price);
-                tradeOffer = new TradeOffer(playerInput, emeraldOut, maxUses, experience, priceMultiplier);
+                tradeOffer = new MerchantOffer(playerInput, emeraldOut, maxUses, experience, priceMultiplier);
             } else {
-                TradedItem emeraldInput = new TradedItem(Items.EMERALD, price);
+                ItemCost emeraldInput = new ItemCost(Items.EMERALD, price);
                 ItemStack itemOut = new ItemStack(item, count);
-                itemOut.applyChanges(componentChanges);
-                tradeOffer = new TradeOffer(emeraldInput, itemOut, maxUses, experience, priceMultiplier);
+                itemOut.applyComponentsAndValidate(componentChanges);
+                tradeOffer = new MerchantOffer(emeraldInput, itemOut, maxUses, experience, priceMultiplier);
             }
             ((TradeOfferAccess) tradeOffer).setPlayerExperience(playerExperience);
             return tradeOffer;

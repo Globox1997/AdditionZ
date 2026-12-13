@@ -11,8 +11,8 @@ import me.shedaniel.rei.api.client.registry.display.DisplayCategory;
 import me.shedaniel.rei.api.common.category.CategoryIdentifier;
 import me.shedaniel.rei.api.common.util.EntryStacks;
 import net.additionz.misc.FletchingScreen;
-import net.minecraft.block.Blocks;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.block.Blocks;
 import java.util.List;
 
 public class FletchingReiCategory implements DisplayCategory<FletchingReiDisplay> {
@@ -23,8 +23,8 @@ public class FletchingReiCategory implements DisplayCategory<FletchingReiDisplay
     }
 
     @Override
-    public Text getTitle() {
-        return Text.translatable("category.additionz.fletching");
+    public Component getTitle() {
+        return Component.translatable("category.additionz.fletching");
     }
 
     @Override

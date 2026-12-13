@@ -1,50 +1,49 @@
 package net.additionz.misc;
 
 import net.additionz.AdditionMain;
-import net.minecraft.block.FletchingTableBlock;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.inventory.CraftingResultInventory;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.inventory.SimpleInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.PotionItem;
-import net.minecraft.recipe.RecipeEntry;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.ScreenHandlerContext;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.world.World;
-
+import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.inventory.ResultContainer;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.PotionItem;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.FletchingTableBlock;
 import java.util.List;
 
 import org.jetbrains.annotations.Nullable;
 
-public class FletchingScreenHandler extends ScreenHandler {
+public class FletchingScreenHandler extends AbstractContainerMenu {
 
-    private final World world;
+    private final Level world;
     @Nullable
-    private RecipeEntry<FletchingRecipe> currentRecipe;
+    private RecipeHolder<FletchingRecipe> currentRecipe;
 
-    protected final CraftingResultInventory output = new CraftingResultInventory();
-    protected final Inventory input = new SimpleInventory(4) {
+    protected final ResultContainer output = new ResultContainer();
+    protected final Container input = new SimpleContainer(4) {
 
         @Override
-        public void markDirty() {
-            super.markDirty();
-            FletchingScreenHandler.this.onContentChanged(this);
+        public void setChanged() {
+            super.setChanged();
+            FletchingScreenHandler.this.slotsChanged(this);
         }
     };
-    protected final ScreenHandlerContext context;
-    protected final PlayerEntity player;
+    protected final ContainerLevelAccess context;
+    protected final Player player;
 
-    public FletchingScreenHandler(int syncId, PlayerInventory playerInventory) {
-        this(syncId, playerInventory, ScreenHandlerContext.EMPTY);
+    public FletchingScreenHandler(int syncId, Inventory playerInventory) {
+        this(syncId, playerInventory, ContainerLevelAccess.NULL);
     }
 
-    public FletchingScreenHandler(int syncId, PlayerInventory playerInventory, ScreenHandlerContext context) {
+    public FletchingScreenHandler(int syncId, Inventory playerInventory, ContainerLevelAccess context) {
         super(AdditionMain.FLETCHING, syncId);
 
-        this.world = playerInventory.player.getWorld();
+        this.world = playerInventory.player.level();
         // this.recipes = this.world.getRecipeManager().listAllOfType(AdditionMain.FLETCHING_RECIPE);
 
         int i;
@@ -57,17 +56,17 @@ public class FletchingScreenHandler extends ScreenHandler {
         this.addSlot(new Slot(this.output, 4, 128, 35) {
 
             @Override
-            public boolean canInsert(ItemStack stack) {
+            public boolean mayPlace(ItemStack stack) {
                 return false;
             }
 
             @Override
-            public boolean canTakeItems(PlayerEntity playerEntity) {
-                return FletchingScreenHandler.this.canTakeOutput(playerEntity, this.hasStack());
+            public boolean mayPickup(Player playerEntity) {
+                return FletchingScreenHandler.this.canTakeOutput(playerEntity, this.hasItem());
             }
 
             @Override
-            public void onTakeItem(PlayerEntity player, ItemStack stack) {
+            public void onTake(Player player, ItemStack stack) {
                 FletchingScreenHandler.this.onTakeOutput(player, stack);
             }
         });
@@ -82,22 +81,22 @@ public class FletchingScreenHandler extends ScreenHandler {
     }
 
     @Override
-    public void onContentChanged(Inventory inventory) {
-        super.onContentChanged(inventory);
+    public void slotsChanged(Container inventory) {
+        super.slotsChanged(inventory);
         if (inventory == this.input) {
             this.updateResult();
         }
     }
 
-    private boolean canTakeOutput(PlayerEntity player, boolean present) {
+    private boolean canTakeOutput(Player player, boolean present) {
         return this.currentRecipe != null
-                && this.currentRecipe.value().matches(new FletchingRecipeInput(this.input.getStack(2), this.input.getStack(1), this.input.getStack(0), this.input.getStack(3)), this.world);
+                && this.currentRecipe.value().matches(new FletchingRecipeInput(this.input.getItem(2), this.input.getItem(1), this.input.getItem(0), this.input.getItem(3)), this.world);
     }
 
-    private void onTakeOutput(PlayerEntity player, ItemStack stack) {
-        stack.onCraftByPlayer(world, player, stack.getCount());
+    private void onTakeOutput(Player player, ItemStack stack) {
+        stack.onCraftedBy(world, player, stack.getCount());
 
-        this.output.unlockLastRecipe(player, List.of(this.input.getStack(0), this.input.getStack(1), this.input.getStack(2), this.input.getStack(3)));
+        this.output.awardUsedRecipes(player, List.of(this.input.getItem(0), this.input.getItem(1), this.input.getItem(2), this.input.getItem(3)));
         for (int i = 0; i < 4; i++) {
             this.decrementStack(i);
         }
@@ -105,17 +104,17 @@ public class FletchingScreenHandler extends ScreenHandler {
     }
 
     private void decrementStack(int slot) {
-        ItemStack itemStack = this.input.getStack(slot);
-        itemStack.decrement(1);
-        this.input.setStack(slot, itemStack);
+        ItemStack itemStack = this.input.getItem(slot);
+        itemStack.shrink(1);
+        this.input.setItem(slot, itemStack);
     }
 
     private void updateResult() {
-        List<RecipeEntry<FletchingRecipe>> list = this.world.getRecipeManager().getAllMatches(AdditionMain.FLETCHING_RECIPE,
-                new FletchingRecipeInput(this.input.getStack(2), this.input.getStack(1), this.input.getStack(0), this.input.getStack(3)), this.world);
+        List<RecipeHolder<FletchingRecipe>> list = this.world.getRecipeManager().getRecipesFor(AdditionMain.FLETCHING_RECIPE,
+                new FletchingRecipeInput(this.input.getItem(2), this.input.getItem(1), this.input.getItem(0), this.input.getItem(3)), this.world);
 
         if (list.isEmpty()) {
-            this.output.setStack(0, ItemStack.EMPTY);
+            this.output.setItem(0, ItemStack.EMPTY);
         } else {
             boolean hasAddition = false;
             for (int i = 0; i < list.size(); i++) {
@@ -128,28 +127,28 @@ public class FletchingScreenHandler extends ScreenHandler {
             if (!hasAddition) {
                 this.currentRecipe = list.get(0);
             }
-            ItemStack itemStack = this.currentRecipe.value().craft(new FletchingRecipeInput(this.input.getStack(2), this.input.getStack(1), this.input.getStack(0), this.input.getStack(3)),
-                    this.world.getRegistryManager());
+            ItemStack itemStack = this.currentRecipe.value().assemble(new FletchingRecipeInput(this.input.getItem(2), this.input.getItem(1), this.input.getItem(0), this.input.getItem(3)),
+                    this.world.registryAccess());
 
-            this.output.setLastRecipe(this.currentRecipe);
-            this.output.setStack(0, itemStack);
+            this.output.setRecipeUsed(this.currentRecipe);
+            this.output.setItem(0, itemStack);
         }
     }
 
     @Override
-    public void onClosed(PlayerEntity player) {
-        super.onClosed(player);
-        this.context.run((world, pos) -> this.dropInventory(player, this.input));
+    public void removed(Player player) {
+        super.removed(player);
+        this.context.execute((world, pos) -> this.clearContainer(player, this.input));
     }
 
     @Override
-    public boolean canUse(PlayerEntity player) {
-        return this.context.get((world, pos) -> {
+    public boolean stillValid(Player player) {
+        return this.context.evaluate((world, pos) -> {
 
             if (!(this.world.getBlockState(pos).getBlock() instanceof FletchingTableBlock)) {
                 return false;
             }
-            return player.squaredDistanceTo((double) pos.getX() + 0.5, (double) pos.getY() + 0.5, (double) pos.getZ() + 0.5) <= 64.0;
+            return player.distanceToSqr((double) pos.getX() + 0.5, (double) pos.getY() + 0.5, (double) pos.getZ() + 0.5) <= 64.0;
         }, true);
     }
 
@@ -160,39 +159,39 @@ public class FletchingScreenHandler extends ScreenHandler {
     }
 
     @Override
-    public ItemStack quickMove(PlayerEntity player, int index) {
+    public ItemStack quickMoveStack(Player player, int index) {
         ItemStack itemStack = ItemStack.EMPTY;
         Slot slot = (Slot) this.slots.get(index);
-        if (slot != null && slot.hasStack()) {
-            ItemStack itemStack2 = slot.getStack();
+        if (slot != null && slot.hasItem()) {
+            ItemStack itemStack2 = slot.getItem();
             itemStack = itemStack2.copy();
             if (index == 4) {
                 // output slot
-                if (!this.insertItem(itemStack2, 5, 41, true)) {
+                if (!this.moveItemStackTo(itemStack2, 5, 41, true)) {
                     return ItemStack.EMPTY;
                 }
-                slot.onQuickTransfer(itemStack2, itemStack);
+                slot.onQuickCraft(itemStack2, itemStack);
             } else if (index == 0 || index == 1 || index == 2 || index == 3) {
                 // input slots
-                if (!this.insertItem(itemStack2, 5, 41, false)) {
+                if (!this.moveItemStackTo(itemStack2, 5, 41, false)) {
                     return ItemStack.EMPTY;
                 }
             } else if (index >= 5 && index < 41) {
                 // player inv slots
                 int i = this.isUsableAsAddition(itemStack) ? 3 : 0;
-                if (!this.insertItem(itemStack2, i, 4, false)) {
+                if (!this.moveItemStackTo(itemStack2, i, 4, false)) {
                     return ItemStack.EMPTY;
                 }
             }
             if (itemStack2.isEmpty()) {
-                slot.setStack(ItemStack.EMPTY);
+                slot.setByPlayer(ItemStack.EMPTY);
             } else {
-                slot.markDirty();
+                slot.setChanged();
             }
             if (itemStack2.getCount() == itemStack.getCount()) {
                 return ItemStack.EMPTY;
             }
-            slot.onTakeItem(player, itemStack2);
+            slot.onTake(player, itemStack2);
         }
         return itemStack;
     }

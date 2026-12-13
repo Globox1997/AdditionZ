@@ -5,18 +5,17 @@ import dev.emi.trinkets.api.TrinketInventory;
 import dev.emi.trinkets.api.TrinketsApi;
 import net.additionz.AdditionMain;
 import net.additionz.mixin.accessor.SlotAccess;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.util.Identifier;
-
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.inventory.Slot;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Optional;
 
 public class TrinketUtil {
 
-    private static final Identifier TEXTURE = AdditionMain.identifierOf("textures/gui/trinket_slots.png");
+    private static final ResourceLocation TEXTURE = AdditionMain.identifierOf("textures/gui/trinket_slots.png");
 
     public static void setTrinketSlotPosition(Slot slot, int trinketSlotCount, int maxColumn) {
 
@@ -27,7 +26,7 @@ public class TrinketUtil {
         ((SlotAccess) slot).setY(12 + rowSlotCount * 18);
     }
 
-    public static void renderTrinketSlotsBackground(DrawContext context, MinecraftClient client, int screenX, int screenY, boolean shouldShow, int maxColumn) {
+    public static void renderTrinketSlotsBackground(GuiGraphics context, Minecraft client, int screenX, int screenY, boolean shouldShow, int maxColumn) {
         if (AdditionMain.CONFIG.trinket_slot_arrangement && client.player != null && shouldShow) {
             Optional<TrinketComponent> trinkets = TrinketsApi.getTrinketComponent(client.player);
             int trinketSlotCount = 0;
@@ -56,15 +55,15 @@ public class TrinketUtil {
         }
     }
 
-    private static void renderTrinketSidebar(DrawContext context, int screenX, int screenY, int x, int y, int row, int slotCount, boolean extra) {
-        context.drawTexture(TEXTURE, screenX - 25 - row * 25 + x, screenY + 4 + y, 0, 0, 25, 7);
+    private static void renderTrinketSidebar(GuiGraphics context, int screenX, int screenY, int x, int y, int row, int slotCount, boolean extra) {
+        context.blit(TEXTURE, screenX - 25 - row * 25 + x, screenY + 4 + y, 0, 0, 25, 7);
         int i;
         for (i = 0; i < slotCount; i++) {
-            context.drawTexture(TEXTURE, screenX - 25 - row * 25 + x, screenY + 11 + i * 18 + y, 0, 7, 25, 18);
+            context.blit(TEXTURE, screenX - 25 - row * 25 + x, screenY + 11 + i * 18 + y, 0, 7, 25, 18);
         }
-        context.drawTexture(TEXTURE, screenX - 25 - row * 25 + x, screenY + 11 + i * 18 + y, 0, 25, 25, 7);
+        context.blit(TEXTURE, screenX - 25 - row * 25 + x, screenY + 11 + i * 18 + y, 0, 25, 25, 7);
         if (extra) {
-            context.drawTexture(TEXTURE, screenX - 7 - row * 25 + x, screenY + 11 + i * 18 + y, 0, 32, 7, 7);
+            context.blit(TEXTURE, screenX - 7 - row * 25 + x, screenY + 11 + i * 18 + y, 0, 32, 7, 7);
         }
     }
 }

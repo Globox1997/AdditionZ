@@ -6,19 +6,19 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import net.additionz.AdditionMain;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.mob.PathAwareEntity;
-import net.minecraft.entity.mob.WaterCreatureEntity;
-import net.minecraft.world.World;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.animal.WaterAnimal;
+import net.minecraft.world.level.Level;
 
-@Mixin(WaterCreatureEntity.class)
-public abstract class WaterCreatureEntityMixin extends PathAwareEntity {
+@Mixin(WaterAnimal.class)
+public abstract class WaterCreatureEntityMixin extends PathfinderMob {
 
-    public WaterCreatureEntityMixin(EntityType<? extends PathAwareEntity> entityType, World world) {
+    public WaterCreatureEntityMixin(EntityType<? extends PathfinderMob> entityType, Level world) {
         super(entityType, world);
     }
 
-    @Inject(method = "getXpToDrop", at = @At("RETURN"), cancellable = true)
+    @Inject(method = "getBaseExperienceReward", at = @At("RETURN"), cancellable = true)
     private void getXpToDropMixin(CallbackInfoReturnable<Integer> info) {
         if (AdditionMain.ENTITY_EXPERIENCE_MAP.containsKey(this.getType())) {
             info.setReturnValue(AdditionMain.ENTITY_EXPERIENCE_MAP.get(this.getType()));

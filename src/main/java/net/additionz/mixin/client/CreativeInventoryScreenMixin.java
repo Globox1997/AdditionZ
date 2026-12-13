@@ -7,15 +7,14 @@ import net.additionz.AdditionMain;
 import net.additionz.util.TrinketUtil;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ingame.AbstractInventoryScreen;
-import net.minecraft.client.gui.screen.ingame.CreativeInventoryScreen;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemGroup;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.text.Text;
-
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.gui.screens.inventory.EffectRenderingInventoryScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.CreativeModeTab;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -25,40 +24,40 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Environment(EnvType.CLIENT)
-@Mixin(value = CreativeInventoryScreen.class, priority = 1001)
-public abstract class CreativeInventoryScreenMixin extends AbstractInventoryScreen<CreativeInventoryScreen.CreativeScreenHandler> implements TrinketScreen {
+@Mixin(value = CreativeModeInventoryScreen.class, priority = 1001)
+public abstract class CreativeInventoryScreenMixin extends EffectRenderingInventoryScreen<CreativeModeInventoryScreen.ItemPickerMenu> implements TrinketScreen {
 
     @Shadow
-    private static ItemGroup selectedTab;
+    private static CreativeModeTab selectedTab;
 
-    public CreativeInventoryScreenMixin(CreativeInventoryScreen.CreativeScreenHandler screenHandler, PlayerInventory playerInventory, Text text) {
+    public CreativeInventoryScreenMixin(CreativeModeInventoryScreen.ItemPickerMenu screenHandler, Inventory playerInventory, Component text) {
         super(screenHandler, playerInventory, text);
     }
 
-    @Inject(method = "drawBackground", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/DrawContext;drawTexture(Lnet/minecraft/util/Identifier;IIIIII)V", shift = At.Shift.AFTER, ordinal = 0))
-    protected void drawBackgroundMixin(DrawContext context, float delta, int mouseX, int mouseY, CallbackInfo info) {
-        TrinketUtil.renderTrinketSlotsBackground(context, this.client, this.x, this.y, selectedTab.getType() == ItemGroup.Type.INVENTORY, 6);
+    @Inject(method = "renderBg", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;blit(Lnet/minecraft/resources/ResourceLocation;IIIIII)V", shift = At.Shift.AFTER, ordinal = 0))
+    protected void drawBackgroundMixin(GuiGraphics context, float delta, int mouseX, int mouseY, CallbackInfo info) {
+        TrinketUtil.renderTrinketSlotsBackground(context, this.minecraft, this.leftPos, this.topPos, selectedTab.getType() == CreativeModeTab.Type.INVENTORY, 6);
     }
 
-    @ModifyVariable(method = "onMouseClick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screen/ingame/CreativeInventoryScreen;isCreativeInventorySlot(Lnet/minecraft/screen/slot/Slot;)Z"), ordinal = 0)
-    private int onMouseClickMixin(int original, @Nullable Slot slot, int slotId, int button, SlotActionType actionType) {
-        if (AdditionMain.CONFIG.trinket_slot_arrangement && slot instanceof CreativeTrinketSlot && (actionType.equals(SlotActionType.PICKUP) || actionType.equals(SlotActionType.THROW))
+    @ModifyVariable(method = "slotClicked", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen;isCreativeSlot(Lnet/minecraft/world/inventory/Slot;)Z"), ordinal = 0)
+    private int onMouseClickMixin(int original, @Nullable Slot slot, int slotId, int button, ClickType actionType) {
+        if (AdditionMain.CONFIG.trinket_slot_arrangement && slot instanceof CreativeTrinketSlot && (actionType.equals(ClickType.PICKUP) || actionType.equals(ClickType.THROW))
                 && original == -999) {
             return 0;
         }
         return original;
     }
 
-    @ModifyVariable(method = "onMouseClick", at = @At("HEAD"), ordinal = 0)
-    private SlotActionType onMouseClickMixin(SlotActionType original, @Nullable Slot slot, int slotId, int button, SlotActionType actionType) {
-        if (AdditionMain.CONFIG.trinket_slot_arrangement && slot instanceof CreativeTrinketSlot && actionType.equals(SlotActionType.THROW) && slotId == -999) {
-            return SlotActionType.PICKUP;
+    @ModifyVariable(method = "slotClicked", at = @At("HEAD"), ordinal = 0)
+    private ClickType onMouseClickMixin(ClickType original, @Nullable Slot slot, int slotId, int button, ClickType actionType) {
+        if (AdditionMain.CONFIG.trinket_slot_arrangement && slot instanceof CreativeTrinketSlot && actionType.equals(ClickType.THROW) && slotId == -999) {
+            return ClickType.PICKUP;
         }
         return original;
     }
 
-    @Inject(method = "setSelectedTab", at = @At(value = "INVOKE", target = "net/minecraft/screen/slot/Slot.<init>(Lnet/minecraft/inventory/Inventory;III)V"))
-    private void setSelectedTabMixin(ItemGroup itemGroup, CallbackInfo info) {
+    @Inject(method = "selectTab", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/inventory/Slot;<init>(Lnet/minecraft/world/Container;III)V"))
+    private void setSelectedTabMixin(CreativeModeTab itemGroup, CallbackInfo info) {
         if (AdditionMain.CONFIG.trinket_slot_arrangement) {
             TrinketPlayerScreenHandler handler = trinkets$getHandler();
 
@@ -66,10 +65,10 @@ public abstract class CreativeInventoryScreenMixin extends AbstractInventoryScre
 
             for (int i = handler.trinkets$getTrinketSlotStart() + (AdditionMain.isBackSlotLoaded ? -2 : 0); i < handler.trinkets$getTrinketSlotEnd() + (AdditionMain.isBackSlotLoaded ? -2 : 0); i++) {
 
-                if (this.handler.slots.size() <= i) {
+                if (this.menu.slots.size() <= i) {
                     continue;
                 }
-                Slot slot = this.handler.slots.get(i);
+                Slot slot = this.menu.slots.get(i);
 
                 if (slot instanceof CreativeTrinketSlot) {
                     int slotCount = i - (handler.trinkets$getTrinketSlotStart() + (AdditionMain.isBackSlotLoaded ? -2 : 0));

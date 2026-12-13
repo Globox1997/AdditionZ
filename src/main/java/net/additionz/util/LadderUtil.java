@@ -2,54 +2,54 @@ package net.additionz.util;
 
 import net.additionz.AdditionMain;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.LadderBlock;
-import net.minecraft.fluid.Fluids;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.sound.BlockSoundGroup;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.stat.Stats;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.event.GameEvent;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.stats.Stats;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LadderBlock;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.level.material.Fluids;
 
 public class LadderUtil {
 
     public static void init() {
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
-            ItemStack stack = player.getStackInHand(hand);
-            if (!AdditionMain.CONFIG.ladder_placing || player.isSpectator() || player.isSneaking() || !stack.isOf(Items.LADDER)) {
-                return ActionResult.PASS;
+            ItemStack stack = player.getItemInHand(hand);
+            if (!AdditionMain.CONFIG.ladder_placing || player.isSpectator() || player.isShiftKeyDown() || !stack.is(Items.LADDER)) {
+                return InteractionResult.PASS;
             }
             BlockState clickedState = world.getBlockState(hitResult.getBlockPos());
-            if (!clickedState.isOf(Blocks.LADDER)) {
-                return ActionResult.PASS;
+            if (!clickedState.is(Blocks.LADDER)) {
+                return InteractionResult.PASS;
             }
-            Direction facing = clickedState.get(LadderBlock.FACING);
-            BlockPos.Mutable mutable = hitResult.getBlockPos().mutableCopy().move(Direction.DOWN);
-            while (!world.isOutOfHeightLimit(mutable) && world.getBlockState(mutable).isOf(Blocks.LADDER) && world.getBlockState(mutable).get(LadderBlock.FACING) == facing) {
+            Direction facing = clickedState.getValue(LadderBlock.FACING);
+            BlockPos.MutableBlockPos mutable = hitResult.getBlockPos().mutable().move(Direction.DOWN);
+            while (!world.isOutsideBuildHeight(mutable) && world.getBlockState(mutable).is(Blocks.LADDER) && world.getBlockState(mutable).getValue(LadderBlock.FACING) == facing) {
                 mutable.move(Direction.DOWN);
             }
-            BlockPos pos = mutable.toImmutable();
-            if (world.isOutOfHeightLimit(pos) || !world.getBlockState(pos).isReplaceable() || !world.canPlayerModifyAt(player, pos)) {
-                return ActionResult.PASS;
+            BlockPos pos = mutable.immutable();
+            if (world.isOutsideBuildHeight(pos) || !world.getBlockState(pos).canBeReplaced() || !world.mayInteract(player, pos)) {
+                return InteractionResult.PASS;
             }
-            BlockState ladderState = Blocks.LADDER.getDefaultState().with(LadderBlock.FACING, facing).with(LadderBlock.WATERLOGGED, world.getFluidState(pos).getFluid() == Fluids.WATER);
-            if (!ladderState.canPlaceAt(world, pos)) {
-                return ActionResult.PASS;
+            BlockState ladderState = Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, facing).setValue(LadderBlock.WATERLOGGED, world.getFluidState(pos).getType() == Fluids.WATER);
+            if (!ladderState.canSurvive(world, pos)) {
+                return InteractionResult.PASS;
             }
-            if (!world.isClient()) {
-                world.setBlockState(pos, ladderState);
-                BlockSoundGroup soundGroup = ladderState.getSoundGroup();
-                world.playSound(null, pos, soundGroup.getPlaceSound(), SoundCategory.BLOCKS, (soundGroup.getVolume() + 1.0F) / 2.0F, soundGroup.getPitch() * 0.8F);
-                world.emitGameEvent(player, GameEvent.BLOCK_PLACE, pos);
-                player.incrementStat(Stats.USED.getOrCreateStat(Items.LADDER));
-                stack.decrementUnlessCreative(1, player);
+            if (!world.isClientSide()) {
+                world.setBlockAndUpdate(pos, ladderState);
+                SoundType soundGroup = ladderState.getSoundType();
+                world.playSound(null, pos, soundGroup.getPlaceSound(), SoundSource.BLOCKS, (soundGroup.getVolume() + 1.0F) / 2.0F, soundGroup.getPitch() * 0.8F);
+                world.gameEvent(player, GameEvent.BLOCK_PLACE, pos);
+                player.awardStat(Stats.ITEM_USED.get(Items.LADDER));
+                stack.consume(1, player);
             }
-            return ActionResult.success(world.isClient());
+            return InteractionResult.sidedSuccess(world.isClientSide());
         });
     }
 }

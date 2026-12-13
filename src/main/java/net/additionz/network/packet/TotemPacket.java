@@ -1,19 +1,19 @@
 package net.additionz.network.packet;
 
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.packet.CustomPayload;
-import net.minecraft.util.Identifier;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
 
-public record TotemPacket() implements CustomPayload {
+public record TotemPacket() implements CustomPacketPayload {
 
-    public static final CustomPayload.Id<TotemPacket> PACKET_ID = new CustomPayload.Id<>(Identifier.of("additionz", "totem_packet"));
+    public static final CustomPacketPayload.Type<TotemPacket> PACKET_ID = new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath("additionz", "totem_packet"));
 
-    public static final PacketCodec<RegistryByteBuf, TotemPacket> PACKET_CODEC = PacketCodec.of((value, buf) -> {
+    public static final StreamCodec<RegistryFriendlyByteBuf, TotemPacket> PACKET_CODEC = StreamCodec.ofMember((value, buf) -> {
     }, buf -> new TotemPacket());
 
     @Override
-    public Id<? extends CustomPayload> getId() {
+    public Type<? extends CustomPacketPayload> type() {
         return PACKET_ID;
     }
 

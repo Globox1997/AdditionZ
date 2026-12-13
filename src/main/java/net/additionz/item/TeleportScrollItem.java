@@ -4,117 +4,117 @@ import java.util.List;
 import java.util.Optional;
 
 import net.additionz.AdditionMain;
-import net.minecraft.advancement.criterion.Criteria;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.LodestoneTrackerComponent;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.ItemUsageContext;
-import net.minecraft.item.Items;
-import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.stat.Stats;
-import net.minecraft.text.Text;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Hand;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.TypedActionResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.GlobalPos;
-import net.minecraft.world.TeleportTarget;
-import net.minecraft.world.World;
+import net.minecraft.ChatFormatting;
+import net.minecraft.advancements.CriteriaTriggers;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.stats.Stats;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.LodestoneTracker;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.portal.DimensionTransition;
 
 public class TeleportScrollItem extends Item {
 
-    public TeleportScrollItem(Settings settings) {
+    public TeleportScrollItem(Properties settings) {
         super(settings);
     }
 
     @Override
-    public TypedActionResult<ItemStack> use(World world, PlayerEntity user, Hand hand) {
-        ItemStack itemStack = user.getStackInHand(hand);
-        user.setCurrentHand(hand);
-        return TypedActionResult.consume(itemStack);
+    public InteractionResultHolder<ItemStack> use(Level world, Player user, InteractionHand hand) {
+        ItemStack itemStack = user.getItemInHand(hand);
+        user.startUsingItem(hand);
+        return InteractionResultHolder.consume(itemStack);
     }
 
     @Override
-    public ActionResult useOnBlock(ItemUsageContext context) {
-        World world = context.getWorld();
-        BlockPos blockPos = context.getBlockPos();
-        PlayerEntity playerEntity = context.getPlayer();
-        if (!AdditionMain.CONFIG.teleport_scroll_lodestone || playerEntity == null || !world.getBlockState(blockPos).isOf(Blocks.LODESTONE)) {
-            return super.useOnBlock(context);
+    public InteractionResult useOn(UseOnContext context) {
+        Level world = context.getLevel();
+        BlockPos blockPos = context.getClickedPos();
+        Player playerEntity = context.getPlayer();
+        if (!AdditionMain.CONFIG.teleport_scroll_lodestone || playerEntity == null || !world.getBlockState(blockPos).is(Blocks.LODESTONE)) {
+            return super.useOn(context);
         }
-        world.playSound(null, blockPos, SoundEvents.ITEM_LODESTONE_COMPASS_LOCK, SoundCategory.PLAYERS, 1.0f, 1.0f);
-        if (!world.isClient()) {
-            ItemStack itemStack = context.getStack();
-            LodestoneTrackerComponent lodestoneTrackerComponent = new LodestoneTrackerComponent(Optional.of(GlobalPos.create(world.getRegistryKey(), blockPos)), true);
-            if (!playerEntity.isInCreativeMode() && itemStack.getCount() == 1) {
-                itemStack.set(DataComponentTypes.LODESTONE_TRACKER, lodestoneTrackerComponent);
+        world.playSound(null, blockPos, SoundEvents.LODESTONE_COMPASS_LOCK, SoundSource.PLAYERS, 1.0f, 1.0f);
+        if (!world.isClientSide()) {
+            ItemStack itemStack = context.getItemInHand();
+            LodestoneTracker lodestoneTrackerComponent = new LodestoneTracker(Optional.of(GlobalPos.of(world.dimension(), blockPos)), true);
+            if (!playerEntity.hasInfiniteMaterials() && itemStack.getCount() == 1) {
+                itemStack.set(DataComponents.LODESTONE_TRACKER, lodestoneTrackerComponent);
             } else {
                 ItemStack attunedStack = itemStack.copyWithCount(1);
-                itemStack.decrementUnlessCreative(1, playerEntity);
-                attunedStack.set(DataComponentTypes.LODESTONE_TRACKER, lodestoneTrackerComponent);
-                if (!playerEntity.getInventory().insertStack(attunedStack)) {
-                    playerEntity.dropItem(attunedStack, false);
+                itemStack.consume(1, playerEntity);
+                attunedStack.set(DataComponents.LODESTONE_TRACKER, lodestoneTrackerComponent);
+                if (!playerEntity.getInventory().add(attunedStack)) {
+                    playerEntity.drop(attunedStack, false);
                 }
             }
         }
-        return ActionResult.success(world.isClient());
+        return InteractionResult.sidedSuccess(world.isClientSide());
     }
 
     @Override
-    public void onStoppedUsing(ItemStack stack, World world, LivingEntity user, int remainingUseTicks) {
-        if (world.isClient()) {
-            MinecraftClient.getInstance().getSoundManager().stopSounds(Identifier.of("minecraft:block.beacon.ambient"), null);
+    public void releaseUsing(ItemStack stack, Level world, LivingEntity user, int remainingUseTicks) {
+        if (world.isClientSide()) {
+            Minecraft.getInstance().getSoundManager().stop(ResourceLocation.parse("minecraft:block.beacon.ambient"), null);
         }
     }
 
     @Override
-    public void usageTick(World world, LivingEntity user, ItemStack stack, int remainingUseTicks) {
-        if (!world.isClient() && user.hurtTime > 0) {
-            user.stopUsingItem();
+    public void onUseTick(Level world, LivingEntity user, ItemStack stack, int remainingUseTicks) {
+        if (!world.isClientSide() && user.hurtTime > 0) {
+            user.releaseUsingItem();
         }
         if (remainingUseTicks == 199 || remainingUseTicks == 125 || remainingUseTicks == 50) {
-            world.playSound(null, user.getBlockPos(), SoundEvents.BLOCK_BEACON_AMBIENT, SoundCategory.PLAYERS, 1.0f, 1.0f);
+            world.playSound(null, user.blockPosition(), SoundEvents.BEACON_AMBIENT, SoundSource.PLAYERS, 1.0f, 1.0f);
         }
         if (remainingUseTicks <= 1) {
-            if (!world.isClient() && user instanceof ServerPlayerEntity serverPlayerEntity) {
+            if (!world.isClientSide() && user instanceof ServerPlayer serverPlayerEntity) {
                 Optional<GlobalPos> lodestonePos = getLodestonePos(stack);
                 if (lodestonePos.isPresent()) {
-                    ServerWorld lodestoneWorld = serverPlayerEntity.getServer().getWorld(lodestonePos.get().dimension());
+                    ServerLevel lodestoneWorld = serverPlayerEntity.getServer().getLevel(lodestonePos.get().dimension());
                     BlockPos blockPos = lodestonePos.get().pos();
-                    if (lodestoneWorld == null || !lodestoneWorld.getBlockState(blockPos).isOf(Blocks.LODESTONE)) {
-                        serverPlayerEntity.sendMessage(Text.translatable("item.additionz.teleport_scroll.lodestone_missing"), true);
-                        user.stopUsingItem();
+                    if (lodestoneWorld == null || !lodestoneWorld.getBlockState(blockPos).is(Blocks.LODESTONE)) {
+                        serverPlayerEntity.displayClientMessage(Component.translatable("item.additionz.teleport_scroll.lodestone_missing"), true);
+                        user.releaseUsingItem();
                         return;
                     }
-                    serverPlayerEntity.teleport(lodestoneWorld, blockPos.getX() + 0.5D, blockPos.getY() + 1.0D, blockPos.getZ() + 0.5D, user.getYaw(), user.getPitch());
+                    serverPlayerEntity.teleportTo(lodestoneWorld, blockPos.getX() + 0.5D, blockPos.getY() + 1.0D, blockPos.getZ() + 0.5D, user.getYRot(), user.getXRot());
                 } else {
-                    TeleportTarget teleportTarget = serverPlayerEntity.getRespawnTarget(true, TeleportTarget.NO_OP);
-                    serverPlayerEntity.teleport(teleportTarget.world(), teleportTarget.pos().getX(), teleportTarget.pos().getY(), teleportTarget.pos().getZ(), user.getYaw(), user.getPitch());
+                    DimensionTransition teleportTarget = serverPlayerEntity.findRespawnPositionAndUseSpawnBlock(true, DimensionTransition.DO_NOTHING);
+                    serverPlayerEntity.teleportTo(teleportTarget.newLevel(), teleportTarget.pos().x(), teleportTarget.pos().y(), teleportTarget.pos().z(), user.getYRot(), user.getXRot());
                 }
-                serverPlayerEntity.getWorld().playSound(null, serverPlayerEntity.getBlockPos(), SoundEvents.ITEM_CHORUS_FRUIT_TELEPORT, SoundCategory.PLAYERS);
+                serverPlayerEntity.level().playSound(null, serverPlayerEntity.blockPosition(), SoundEvents.CHORUS_FRUIT_TELEPORT, SoundSource.PLAYERS);
             }
         }
     }
 
     @Override
-    public ItemStack finishUsing(ItemStack stack, World world, LivingEntity user) {
-        if (user instanceof ServerPlayerEntity serverPlayerEntity) {
-            Criteria.CONSUME_ITEM.trigger(serverPlayerEntity, stack);
-            serverPlayerEntity.incrementStat(Stats.USED.getOrCreateStat(this));
+    public ItemStack finishUsingItem(ItemStack stack, Level world, LivingEntity user) {
+        if (user instanceof ServerPlayer serverPlayerEntity) {
+            CriteriaTriggers.CONSUME_ITEM.trigger(serverPlayerEntity, stack);
+            serverPlayerEntity.awardStat(Stats.ITEM_USED.get(this));
         }
-        if (user instanceof PlayerEntity && !((PlayerEntity) user).isCreative()) {
-            stack.decrement(1);
+        if (user instanceof Player && !((Player) user).isCreative()) {
+            stack.shrink(1);
         }
         if (stack.isEmpty()) {
             return new ItemStack(Items.AIR);
@@ -123,25 +123,25 @@ public class TeleportScrollItem extends Item {
     }
 
     @Override
-    public int getMaxUseTime(ItemStack stack, LivingEntity user) {
+    public int getUseDuration(ItemStack stack, LivingEntity user) {
         return 200;
     }
 
     @Override
-    public boolean hasGlint(ItemStack stack) {
-        return getLodestonePos(stack).isPresent() || super.hasGlint(stack);
+    public boolean isFoil(ItemStack stack) {
+        return getLodestonePos(stack).isPresent() || super.isFoil(stack);
     }
 
     @Override
-    public void appendTooltip(ItemStack stack, TooltipContext context, List<Text> tooltip, TooltipType type) {
-        super.appendTooltip(stack, context, tooltip, type);
-        tooltip.add(Text.translatable("item.additionz.teleport_scroll.tooltip"));
-        getLodestonePos(stack).ifPresent(globalPos -> tooltip.add(Text.translatable("item.additionz.teleport_scroll.lodestone", globalPos.pos().getX(), globalPos.pos().getY(),
-                globalPos.pos().getZ(), globalPos.dimension().getValue().toString()).formatted(Formatting.GRAY)));
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag type) {
+        super.appendHoverText(stack, context, tooltip, type);
+        tooltip.add(Component.translatable("item.additionz.teleport_scroll.tooltip"));
+        getLodestonePos(stack).ifPresent(globalPos -> tooltip.add(Component.translatable("item.additionz.teleport_scroll.lodestone", globalPos.pos().getX(), globalPos.pos().getY(),
+                globalPos.pos().getZ(), globalPos.dimension().location().toString()).withStyle(ChatFormatting.GRAY)));
     }
 
     private static Optional<GlobalPos> getLodestonePos(ItemStack stack) {
-        LodestoneTrackerComponent lodestoneTrackerComponent = stack.get(DataComponentTypes.LODESTONE_TRACKER);
+        LodestoneTracker lodestoneTrackerComponent = stack.get(DataComponents.LODESTONE_TRACKER);
         if (!AdditionMain.CONFIG.teleport_scroll_lodestone || lodestoneTrackerComponent == null) {
             return Optional.empty();
         }

@@ -13,11 +13,10 @@ import net.additionz.misc.FletchingRecipe;
 import net.additionz.util.ChainmailUtil;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.block.Blocks;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
 import java.util.List;
 import java.util.Optional;
 
@@ -39,7 +38,7 @@ public class AdditionzReiPlugin implements REIClientPlugin {
             ItemStack armor = new ItemStack(example.get(0));
             ItemStack chainmail = new ItemStack(example.get(1));
             ItemStack linedArmor = ChainmailUtil.createLinedArmor(armor, chainmail);
-            String name = Registries.ITEM.getId(example.get(0)).getPath();
+            String name = BuiltInRegistries.ITEM.getKey(example.get(0)).getPath();
             registry.add(DefaultCustomShapelessDisplay.simple(List.of(EntryIngredients.of(armor), EntryIngredients.of(chainmail)), List.of(EntryIngredients.of(linedArmor)),
                     Optional.of(AdditionMain.identifierOf("chainmail_lining/" + name))));
             registry.add(DefaultCustomShapelessDisplay.simple(List.of(EntryIngredients.of(linedArmor)), List.of(EntryIngredients.of(armor)),

@@ -5,36 +5,36 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 
 import net.additionz.AdditionMain;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.data.TrackedData;
-import net.minecraft.entity.projectile.PersistentProjectileEntity;
-import net.minecraft.entity.projectile.TridentEntity;
-import net.minecraft.world.World;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.ThrownTrident;
+import net.minecraft.world.level.Level;
 
-@Mixin(TridentEntity.class)
-public abstract class TridentEntityMixin extends PersistentProjectileEntity {
+@Mixin(ThrownTrident.class)
+public abstract class TridentEntityMixin extends AbstractArrow {
 
     @Shadow
     @Final
-    private static TrackedData<Byte> LOYALTY;
+    private static EntityDataAccessor<Byte> ID_LOYALTY;
     @Shadow
     private boolean dealtDamage;
 
-    public TridentEntityMixin(EntityType<? extends PersistentProjectileEntity> entityType, World world) {
+    public TridentEntityMixin(EntityType<? extends AbstractArrow> entityType, Level world) {
         super(entityType, world);
     }
 
     @Override
-    protected void tickInVoid() {
-        if (AdditionMain.CONFIG.loyal_trident_void_return && this.dataTracker.get(LOYALTY) > 0 && this.isOwnerAlive()) {
+    protected void onBelowWorld() {
+        if (AdditionMain.CONFIG.loyal_trident_void_return && this.entityData.get(ID_LOYALTY) > 0 && this.isAcceptibleReturnOwner()) {
             this.dealtDamage = true;
             return;
         }
-        super.tickInVoid();
+        super.onBelowWorld();
     }
 
     @Shadow
-    private boolean isOwnerAlive() {
+    private boolean isAcceptibleReturnOwner() {
         return false;
     }
 }

@@ -7,58 +7,58 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import net.additionz.AdditionMain;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.FarmlandBlock;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.ShovelItem;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.Hand;
-import net.minecraft.util.ItemActionResult;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.BlockView;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ShovelItem;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 
-@Mixin(FarmlandBlock.class)
+@Mixin(FarmBlock.class)
 public abstract class FarmlandBlockMixin extends Block {
 
-    public FarmlandBlockMixin(Settings settings) {
+    public FarmlandBlockMixin(Properties settings) {
         super(settings);
     }
 
-    @Inject(method = "onLandedUpon", at = @At(value = "INVOKE", target = "Lnet/minecraft/block/FarmlandBlock;setToDirt(Lnet/minecraft/entity/Entity;Lnet/minecraft/block/BlockState;Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;)V"), cancellable = true)
-    private void onLandedUponMixin(World world, BlockState state, BlockPos pos, Entity entity, float fallDistance, CallbackInfo info) {
-        if (AdditionMain.CONFIG.feather_falling_trample && ((LivingEntity) entity).getEquippedStack(EquipmentSlot.FEET).getEnchantments().getEnchantments().stream()
-                .anyMatch(entry -> entry.matchesId(Enchantments.FEATHER_FALLING.getValue()))) {
-            super.onLandedUpon(world, state, pos, entity, fallDistance);
+    @Inject(method = "fallOn", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/FarmBlock;turnToDirt(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V"), cancellable = true)
+    private void onLandedUponMixin(Level world, BlockState state, BlockPos pos, Entity entity, float fallDistance, CallbackInfo info) {
+        if (AdditionMain.CONFIG.feather_falling_trample && ((LivingEntity) entity).getItemBySlot(EquipmentSlot.FEET).getEnchantments().keySet().stream()
+                .anyMatch(entry -> entry.is(Enchantments.FEATHER_FALLING.location()))) {
+            super.fallOn(world, state, pos, entity, fallDistance);
             info.cancel();
         }
     }
 
     @Override
-    protected ItemActionResult onUseWithItem(ItemStack stack, BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
-        if (AdditionMain.CONFIG.shovel_undo_farmland && player.getStackInHand(hand).getItem() instanceof ShovelItem) {
-            if (world.getBlockState(pos.up()).isAir() && !FarmlandBlockMixin.hasCrop(world, pos)) {
-                world.playSound(player, pos, SoundEvents.ITEM_SHOVEL_FLATTEN, SoundCategory.BLOCKS, 1.0f, 1.0f);
-                if (!world.isClient()) {
-                    FarmlandBlock.setToDirt(player, state, world, pos);
-                    player.getStackInHand(hand).damage(1, player, LivingEntity.getSlotForHand(hand));
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level world, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        if (AdditionMain.CONFIG.shovel_undo_farmland && player.getItemInHand(hand).getItem() instanceof ShovelItem) {
+            if (world.getBlockState(pos.above()).isAir() && !FarmlandBlockMixin.shouldMaintainFarmland(world, pos)) {
+                world.playSound(player, pos, SoundEvents.SHOVEL_FLATTEN, SoundSource.BLOCKS, 1.0f, 1.0f);
+                if (!world.isClientSide()) {
+                    FarmBlock.turnToDirt(player, state, world, pos);
+                    player.getItemInHand(hand).hurtAndBreak(1, player, LivingEntity.getSlotForHand(hand));
                 }
-                return ItemActionResult.success(world.isClient());
+                return ItemInteractionResult.sidedSuccess(world.isClientSide());
             }
         }
-        return super.onUseWithItem(stack, state, world, pos, player, hand, hit);
+        return super.useItemOn(stack, state, world, pos, player, hand, hit);
     }
 
     @Shadow
-    private static boolean hasCrop(BlockView world, BlockPos pos) {
+    private static boolean shouldMaintainFarmland(BlockGetter world, BlockPos pos) {
         return false;
     }
 }

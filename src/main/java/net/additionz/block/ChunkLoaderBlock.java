@@ -6,97 +6,97 @@ import com.mojang.serialization.MapCodec;
 
 import net.additionz.AdditionMain;
 import net.additionz.block.entity.ChunkLoaderEntity;
-import net.minecraft.block.BlockRenderType;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.BlockWithEntity;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.BlockEntityTicker;
-import net.minecraft.block.entity.BlockEntityType;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.text.Text;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.ItemScatterer;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.world.ForcedChunkState;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
+import net.minecraft.world.Containers;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.ForcedChunksSavedData;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 
-public class ChunkLoaderBlock extends BlockWithEntity {
+public class ChunkLoaderBlock extends BaseEntityBlock {
 
-    public static final MapCodec<ChunkLoaderBlock> CODEC = ChunkLoaderBlock.createCodec(ChunkLoaderBlock::new);
+    public static final MapCodec<ChunkLoaderBlock> CODEC = ChunkLoaderBlock.simpleCodec(ChunkLoaderBlock::new);
 
-    public ChunkLoaderBlock(Settings settings) {
+    public ChunkLoaderBlock(Properties settings) {
         super(settings);
     }
 
     @Override
-    public BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new ChunkLoaderEntity(pos, state);
     }
 
     @Override
-    public BlockRenderType getRenderType(BlockState state) {
-        return BlockRenderType.MODEL;
+    public RenderShape getRenderShape(BlockState state) {
+        return RenderShape.MODEL;
     }
 
     @Override
-    public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit) {
-        if (player.getWorld().getBlockEntity(pos) != null && player.getWorld().getBlockEntity(pos) instanceof ChunkLoaderEntity chunkLoaderEntity) {
+    public InteractionResult useWithoutItem(BlockState state, Level world, BlockPos pos, Player player, BlockHitResult hit) {
+        if (player.level().getBlockEntity(pos) != null && player.level().getBlockEntity(pos) instanceof ChunkLoaderEntity chunkLoaderEntity) {
             if (chunkLoaderEntity.canAccess(player)) {
-                if (!world.isClient()) {
-                    ForcedChunkState forcedChunkState = ((ServerWorld) world).getPersistentStateManager().get(ForcedChunkState.getPersistentStateType(), "chunks");
+                if (!world.isClientSide()) {
+                    ForcedChunksSavedData forcedChunkState = ((ServerLevel) world).getDataStorage().get(ForcedChunksSavedData.factory(), "chunks");
                     ChunkPos chunkPos = new ChunkPos(pos);
                     if (forcedChunkState != null && forcedChunkState.getChunks().contains(chunkPos.toLong())) {
                         if (chunkLoaderEntity.getChunkList().size() <= 0 || !ChunkLoaderEntity.isChunkLoadedByChunkLoader(chunkLoaderEntity, chunkPos)) {
-                            player.sendMessage(Text.translatable("block.additionz.chunk_loader.message"), true);
-                            return ActionResult.FAIL;
+                            player.displayClientMessage(Component.translatable("block.additionz.chunk_loader.message"), true);
+                            return InteractionResult.FAIL;
                         }
                     }
-                    player.openHandledScreen(state.createScreenHandlerFactory(world, pos));
+                    player.openMenu(state.getMenuProvider(world, pos));
                 }
-                return ActionResult.success(world.isClient());
+                return InteractionResult.sidedSuccess(world.isClientSide());
             }
         }
-        return super.onUse(state, world, pos, player, hit);
+        return super.useWithoutItem(state, world, pos, player, hit);
     }
 
     @Override
-    public void onPlaced(World world, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack itemStack) {
-        super.onPlaced(world, pos, state, placer, itemStack);
-        if (!world.isClient() && placer instanceof PlayerEntity playerEntity && world.getBlockEntity(pos) instanceof ChunkLoaderEntity chunkLoaderEntity) {
-            chunkLoaderEntity.setOwner(playerEntity.getUuid());
+    public void setPlacedBy(Level world, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack itemStack) {
+        super.setPlacedBy(world, pos, state, placer, itemStack);
+        if (!world.isClientSide() && placer instanceof Player playerEntity && world.getBlockEntity(pos) instanceof ChunkLoaderEntity chunkLoaderEntity) {
+            chunkLoaderEntity.setOwner(playerEntity.getUUID());
         }
     }
 
     @Override
-    public void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
-        if (state.hasBlockEntity() && !state.isOf(newState.getBlock()) && world instanceof ServerWorld serverWorld && world.getBlockEntity(pos) instanceof ChunkLoaderEntity chunkLoaderEntity) {
+    public void onRemove(BlockState state, Level world, BlockPos pos, BlockState newState, boolean moved) {
+        if (state.hasBlockEntity() && !state.is(newState.getBlock()) && world instanceof ServerLevel serverWorld && world.getBlockEntity(pos) instanceof ChunkLoaderEntity chunkLoaderEntity) {
             if (chunkLoaderEntity.isActive()) {
                 for (int i = 0; i < chunkLoaderEntity.getChunkList().size(); i++) {
                     ChunkLoaderEntity.updateChunkLoaderChunk(serverWorld, pos, chunkLoaderEntity.getChunkList().get(i), false);
                 }
             }
-            if (chunkLoaderEntity instanceof Inventory) {
-                ItemScatterer.spawn(world, pos, (Inventory) chunkLoaderEntity);
-                world.updateComparators(pos, this);
+            if (chunkLoaderEntity instanceof Container) {
+                Containers.dropContents(world, pos, (Container) chunkLoaderEntity);
+                world.updateNeighbourForOutputSignal(pos, this);
             }
         }
-        super.onStateReplaced(state, world, pos, newState, moved);
+        super.onRemove(state, world, pos, newState, moved);
     }
 
     @Nullable
     @Override
-    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(World world, BlockState state, BlockEntityType<T> type) {
-        return validateTicker(type, AdditionMain.CHUNK_LOADER_ENTITY, world.isClient() ? ChunkLoaderEntity::clientTick : ChunkLoaderEntity::serverTick);
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level world, BlockState state, BlockEntityType<T> type) {
+        return createTickerHelper(type, AdditionMain.CHUNK_LOADER_ENTITY, world.isClientSide() ? ChunkLoaderEntity::clientTick : ChunkLoaderEntity::serverTick);
     }
 
     @Override
-    protected MapCodec<? extends BlockWithEntity> getCodec() {
+    protected MapCodec<? extends BaseEntityBlock> codec() {
         return CODEC;
     }
 

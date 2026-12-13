@@ -8,41 +8,41 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import net.additionz.AdditionMain;
 import net.additionz.misc.FletchingScreenHandler;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.CraftingTableBlock;
-import net.minecraft.block.FletchingTableBlock;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.screen.NamedScreenHandlerFactory;
-import net.minecraft.screen.ScreenHandlerContext;
-import net.minecraft.screen.SimpleNamedScreenHandlerFactory;
-import net.minecraft.text.Text;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.CraftingTableBlock;
+import net.minecraft.world.level.block.FletchingTableBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 
 @Mixin(value = FletchingTableBlock.class, priority = 1001)
 public abstract class FletchingTableBlockMixin extends CraftingTableBlock {
 
     @Unique
-    private static final Text SCREEN_TITLE = Text.translatable("container.fletching");
+    private static final Component SCREEN_TITLE = Component.translatable("container.fletching");
 
-    public FletchingTableBlockMixin(Settings settings) {
+    public FletchingTableBlockMixin(Properties settings) {
         super(settings);
     }
 
     @Override
-    public NamedScreenHandlerFactory createScreenHandlerFactory(BlockState state, World world, BlockPos pos) {
-        return new SimpleNamedScreenHandlerFactory((syncId, inventory, player) -> new FletchingScreenHandler(syncId, inventory, ScreenHandlerContext.create(world, pos)), SCREEN_TITLE);
+    public MenuProvider getMenuProvider(BlockState state, Level world, BlockPos pos) {
+        return new SimpleMenuProvider((syncId, inventory, player) -> new FletchingScreenHandler(syncId, inventory, ContainerLevelAccess.create(world, pos)), SCREEN_TITLE);
     }
 
-    @Inject(method = "onUse", at = @At("HEAD"), cancellable = true)
-    private void onUseMixin(BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit, CallbackInfoReturnable<ActionResult> info) {
+    @Inject(method = "useWithoutItem", at = @At("HEAD"), cancellable = true)
+    private void onUseMixin(BlockState state, Level world, BlockPos pos, Player player, BlockHitResult hit, CallbackInfoReturnable<InteractionResult> info) {
         if (AdditionMain.CONFIG.fletching_table_use) {
-            if (!world.isClient()) {
-                player.openHandledScreen(state.createScreenHandlerFactory(world, pos));
+            if (!world.isClientSide()) {
+                player.openMenu(state.getMenuProvider(world, pos));
             }
-            info.setReturnValue(ActionResult.success(world.isClient()));
+            info.setReturnValue(InteractionResult.sidedSuccess(world.isClientSide()));
         }
     }
 }

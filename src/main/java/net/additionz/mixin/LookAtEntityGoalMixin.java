@@ -8,21 +8,21 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import net.additionz.AdditionMain;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.ai.goal.LookAtEntityGoal;
-import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 
-@Mixin(LookAtEntityGoal.class)
+@Mixin(LookAtPlayerGoal.class)
 public class LookAtEntityGoalMixin {
 
     @Shadow
     @Nullable
-    protected Entity target;
+    protected Entity lookAt;
 
-    @Inject(method = "canStart", at = @At(value = "RETURN", ordinal = 1), cancellable = true)
+    @Inject(method = "canUse", at = @At(value = "RETURN", ordinal = 1), cancellable = true)
     private void canStartMixin(CallbackInfoReturnable<Boolean> info) {
-        if (this.target != null && AdditionMain.CONFIG.not_look_at_invisible && this.target instanceof LivingEntity livingEntity && livingEntity.hasStatusEffect(StatusEffects.INVISIBILITY))
+        if (this.lookAt != null && AdditionMain.CONFIG.not_look_at_invisible && this.lookAt instanceof LivingEntity livingEntity && livingEntity.hasEffect(MobEffects.INVISIBILITY))
             info.setReturnValue(false);
     }
 }
