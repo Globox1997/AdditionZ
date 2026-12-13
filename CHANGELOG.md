@@ -1,9 +1,9 @@
 ### Added:
-- Implemented VillagerFix
-- Keybinds search bar
-- Fresh Animations compat for female villagers
-- Empty to chests button
-- Chainmail lining
+- Teleport scrolls can be attuned to a lodestone
+- Shield parry
+- Arrow retrieval from killed mobs
+- Honeycomb locks item frames, axes unlock them
+- Double doors opening feature
 ### Fixed:
 - 
 ### Changed:
