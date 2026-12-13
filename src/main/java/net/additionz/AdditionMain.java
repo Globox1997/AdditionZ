@@ -14,6 +14,8 @@ import net.additionz.misc.ChainmailLiningRecipe;
 import net.additionz.misc.FletchingRecipe;
 import net.additionz.misc.FletchingScreenHandler;
 import net.additionz.network.AdditionServerPacket;
+import net.additionz.util.ItemFrameUtil;
+import net.additionz.util.LadderUtil;
 import net.additionz.network.packet.ChunkLoaderBlockPacket;
 import net.additionz.network.packet.TotemPacket;
 import net.fabricmc.api.ModInitializer;
@@ -85,6 +87,7 @@ public class AdditionMain implements ModInitializer {
     public static final Map<EntityType<?>, Integer> BREEDING_EXPERIENCE_MAP = new HashMap<>();
     public static final Map<Item, Integer> FISHING_EXPERIENCE_MAP = new HashMap<>();
     public static final Map<VillagerProfession, Map<Integer, TradeOfferLoader.LevelTrades>> TRADE_MAP = new HashMap<>();
+    public static final Map<Integer, TradeOfferLoader.LevelTrades> WANDERING_TRADER_TRADE_MAP = new HashMap<>();
 
     public static final TagKey<Block> PATH_BLOCKS = TagKey.of(RegistryKeys.BLOCK, identifierOf("path_blocks"));
     public static final TagKey<Block> EAGLE_EYED_ORES = TagKey.of(RegistryKeys.BLOCK, identifierOf("eagle_eyed_ores"));
@@ -198,6 +201,8 @@ public class AdditionMain implements ModInitializer {
             });
 
         AdditionServerPacket.init();
+        ItemFrameUtil.init();
+        LadderUtil.init();
 
         Registry.register(Registries.SCREEN_HANDLER, identifierOf("fletching"), FLETCHING);
         Registry.register(Registries.SCREEN_HANDLER, identifierOf("chunk_loader"), CHUNK_LOADER_SCREEN_HANDLER);

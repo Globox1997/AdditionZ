@@ -1,16 +1,22 @@
 package net.additionz.util;
 
 import net.additionz.AdditionMain;
+import net.minecraft.component.EnchantmentEffectComponentTypes;
+import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttribute;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
 import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.item.*;
 import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.random.Random;
+import net.minecraft.world.Difficulty;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -127,6 +133,49 @@ public class ChainmailUtil {
         applyLiningDamage(entity, linedArmor.get(entity.getRandom().nextInt(linedArmor.size())), 1);
         entity.getWorld().playSound(null, entity.getX(), entity.getY(), entity.getZ(), AdditionMain.CHAINMAIL_LINING_HIT_EVENT, entity.getSoundCategory(), 1.0F, 0.8F + entity.getRandom().nextFloat() * 0.4F);
         return true;
+    }
+
+    public static int repairLinings(ServerPlayerEntity player, int amount) {
+        if (!AdditionMain.CONFIG.chainmail_lining) {
+            return amount;
+        }
+        while (amount > 0) {
+            List<ItemStack> repairableArmor = new ArrayList<>();
+            for (ItemStack armor : getLinedArmor(player)) {
+                if (armor.get(AdditionMain.CHAINMAIL_LINING).isDamaged() && EnchantmentHelper.hasAnyEnchantmentsWith(armor, EnchantmentEffectComponentTypes.REPAIR_WITH_XP)) {
+                    repairableArmor.add(armor);
+                }
+            }
+            if (repairableArmor.isEmpty()) {
+                return amount;
+            }
+            ItemStack armor = repairableArmor.get(player.getRandom().nextInt(repairableArmor.size()));
+            ItemStack lining = armor.get(AdditionMain.CHAINMAIL_LINING).copy();
+            int repairPoints = EnchantmentHelper.getRepairWithXp(player.getServerWorld(), armor, amount);
+            int repaired = Math.min(repairPoints, lining.getDamage());
+            if (repaired <= 0) {
+                return amount;
+            }
+            lining.setDamage(lining.getDamage() - repaired);
+            armor.set(AdditionMain.CHAINMAIL_LINING, lining);
+            amount -= repaired * amount / repairPoints;
+        }
+        return 0;
+    }
+
+    public static void addMobLinings(MobEntity mobEntity, Random random) {
+        if (!AdditionMain.CONFIG.chainmail_lining || AdditionMain.CONFIG.chainmail_lining_mob_chance <= 0.0F || mobEntity.getWorld().getDifficulty() != Difficulty.HARD) {
+            return;
+        }
+        for (List<Item> example : LINING_EXAMPLES) {
+            ItemStack chainmail = new ItemStack(example.get(1));
+            EquipmentSlot slot = getArmorSlot(chainmail);
+            ItemStack armor = mobEntity.getEquippedStack(slot);
+            if (random.nextFloat() < AdditionMain.CONFIG.chainmail_lining_mob_chance && canLine(armor, chainmail)) {
+                chainmail.setDamage(random.nextInt(Math.max(1, chainmail.getMaxDamage() / 2)));
+                armor.set(AdditionMain.CHAINMAIL_LINING, chainmail);
+            }
+        }
     }
 
     public static boolean wearsChainmail(LivingEntity entity) {

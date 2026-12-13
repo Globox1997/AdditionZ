@@ -1,15 +1,18 @@
 package net.additionz.mixin;
 
 import net.additionz.AdditionMain;
+import net.additionz.access.StuckArrowAccess;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.PersistentProjectileEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
@@ -33,6 +36,9 @@ public abstract class PersistentProjectileEntityMixin {
     @Shadow
     private int life;
 
+    @Shadow
+    protected abstract ItemStack asItemStack();
+
     @Unique
     private int blockPierceLevel;
     @Unique
@@ -51,6 +57,16 @@ public abstract class PersistentProjectileEntityMixin {
                 this.blockPierceLevel = EnchantmentHelper.getLevel(optional.get(), shotFrom);
             }
             this.isPearcing = this.blockPierceLevel > 0;
+        }
+    }
+
+    @Inject(method = "onEntityHit", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/LivingEntity;setStuckArrowCount(I)V"))
+    private void onEntityHitMixin(EntityHitResult entityHitResult, CallbackInfo info) {
+        PersistentProjectileEntity projectile = (PersistentProjectileEntity) (Object) this;
+        if (AdditionMain.CONFIG.arrow_retrieval_chance > 0.0F && projectile.pickupType == PersistentProjectileEntity.PickupPermission.ALLOWED
+                && entityHitResult.getEntity() instanceof LivingEntity livingEntity && !(livingEntity instanceof PlayerEntity)
+                && projectile.getWorld().getRandom().nextFloat() < AdditionMain.CONFIG.arrow_retrieval_chance) {
+            ((StuckArrowAccess) livingEntity).addStuckArrowStack(this.asItemStack().copyWithCount(1));
         }
     }
 

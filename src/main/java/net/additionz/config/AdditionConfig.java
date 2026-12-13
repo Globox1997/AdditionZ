@@ -31,6 +31,12 @@ public class AdditionConfig implements ConfigData, ConfigSync {
     @ConfigSync.ClientOnly
     public boolean other_stars = true;
     public boolean custom_item_name_non_despawn = true;
+    @Comment("Honeycomb locks item frames, axes unlock them")
+    public boolean item_frame_honeycomb_lock = true;
+    @Comment("Opening a door also opens the door next to it, sneak to open only one")
+    public boolean double_doors = true;
+    @Comment("Use a ladder on a ladder to extend it downwards")
+    public boolean ladder_placing = true;
     @ConfigEntry.Gui.RequiresRestart
     public boolean totem_of_non_breaking = true;
     @Comment("0.1 = 10% chance")
@@ -49,6 +55,8 @@ public class AdditionConfig implements ConfigData, ConfigSync {
     public float chainmail_lining_projectile_reduction = 0.05F;
     @Comment("0.025 = 2.5% chance per lined armor piece to block a projectile completely")
     public float chainmail_lining_projectile_block_chance = 0.025F;
+    @Comment("0.15 = 15% chance per armor piece of mobs on hard difficulty")
+    public float chainmail_lining_mob_chance = 0.15F;
     public float charged_creeper_spawn_chance = 0.005F;
     public boolean creeper_on_fire = true;
     public boolean fast_oxidization = true;
@@ -84,10 +92,17 @@ public class AdditionConfig implements ConfigData, ConfigSync {
     @Comment("90 = 3 bubbles")
     public int botte_air_amount = 90;
     public boolean flame_arrow_burn = true;
+    @Comment("0.5 = 50% chance that an arrow stays stuck in a mob and drops on death")
+    public float arrow_retrieval_chance = 0.5F;
     @Comment("Set entity on fire")
     public int magma_cube_fire_ticks = 20;
     @Comment("20 ticks = 1 second")
     public int shield_blocking_cooldown = 60;
+    @Comment("Blocking right after raising the shield parries the attack")
+    public boolean shield_parry = true;
+    @Comment("Ticks after the shield is raised in which blocking is a parry")
+    public int shield_parry_ticks = 5;
+    public float shield_parry_knockback = 1.0F;
     @Comment("Heal passive entity 2hp every ticks")
     public int heal_passive_entity_over_time_ticks = 1200;
     @Comment("Change slot highlight to texture")
@@ -98,6 +113,8 @@ public class AdditionConfig implements ConfigData, ConfigSync {
     public boolean show_component_tooltip = false;
     @Comment("Repair trident with prismarine shards")
     public boolean repair_trident = true;
+    @Comment("Loyalty tridents return from the void")
+    public boolean loyal_trident_void_return = true;
     @ConfigSync.ClientOnly
     public boolean show_jukebox_disc = true;
     public boolean snow_under_trees = true;
@@ -110,6 +127,8 @@ public class AdditionConfig implements ConfigData, ConfigSync {
     public boolean boat_fall_damage_nerf = true;
     public boolean teleport_potion = true;
     public boolean teleport_scroll = true;
+    @Comment("Use a teleport scroll on a lodestone to teleport there")
+    public boolean teleport_scroll_lodestone = true;
     public boolean chunk_loader = true;
     @Comment("Value per item, 20 ticks = 1 second")
     public int chunk_loader_fuel_time = 144000;
