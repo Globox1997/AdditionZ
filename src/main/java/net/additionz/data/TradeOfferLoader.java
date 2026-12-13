@@ -31,6 +31,8 @@ import java.util.*;
 
 public class TradeOfferLoader implements SimpleSynchronousResourceReloadListener {
 
+    private static final String WANDERING_TRADER = "wandering_trader";
+
     @Override
     public Identifier getFabricId() {
         return AdditionMain.identifierOf("trade_offer_loader");
@@ -39,6 +41,7 @@ public class TradeOfferLoader implements SimpleSynchronousResourceReloadListener
     @Override
     public void reload(ResourceManager resourceManager) {
         AdditionMain.TRADE_MAP.clear();
+        AdditionMain.WANDERING_TRADER_TRADE_MAP.clear();
 
         resourceManager.findResources("villager_trades", id -> id.getPath().endsWith(".json")).forEach((id, resourceRef) -> {
             try (InputStream stream = resourceRef.getInputStream()) {
@@ -54,16 +57,21 @@ public class TradeOfferLoader implements SimpleSynchronousResourceReloadListener
         for (Map.Entry<String, JsonElement> professionEntry : root.entrySet()) {
             String professionKey = professionEntry.getKey();
 
-            Optional<VillagerProfession> professionOpt = resolveProfession(professionKey);
-            if (professionOpt.isEmpty()) {
-                AdditionMain.LOGGER.warn("{} – unknown profession '{}', skipping.", fileId, professionKey);
-                continue;
-            }
-            VillagerProfession profession = professionOpt.get();
-
             if (!professionEntry.getValue().isJsonObject()) {
                 AdditionMain.LOGGER.warn("{} – value for profession '{}' must be a JSON object.", fileId, professionKey);
                 continue;
+            }
+
+            Map<Integer, LevelTrades> levelTradesMap;
+            if (professionKey.equals(WANDERING_TRADER)) {
+                levelTradesMap = AdditionMain.WANDERING_TRADER_TRADE_MAP;
+            } else {
+                Optional<VillagerProfession> professionOpt = resolveProfession(professionKey);
+                if (professionOpt.isEmpty()) {
+                    AdditionMain.LOGGER.warn("{} – unknown profession '{}', skipping.", fileId, professionKey);
+                    continue;
+                }
+                levelTradesMap = AdditionMain.TRADE_MAP.computeIfAbsent(professionOpt.get(), p -> new HashMap<>());
             }
 
             JsonObject levelMap = professionEntry.getValue().getAsJsonObject();
@@ -92,7 +100,7 @@ public class TradeOfferLoader implements SimpleSynchronousResourceReloadListener
                     continue;
                 }
 
-                LevelTrades levelTrades = AdditionMain.TRADE_MAP.computeIfAbsent(profession, p -> new HashMap<>()).computeIfAbsent(level, l -> new LevelTrades());
+                LevelTrades levelTrades = levelTradesMap.computeIfAbsent(level, l -> new LevelTrades());
                 if (count >= 0) {
                     levelTrades.count = count;
                 }
@@ -147,7 +155,18 @@ public class TradeOfferLoader implements SimpleSynchronousResourceReloadListener
         if (levelMap == null) {
             return Collections.emptyList();
         }
-        LevelTrades levelTrades = levelMap.get(level);
+        return getTrades(levelMap.get(level), registries, random);
+    }
+
+    public static List<TradeOffer> getWanderingTraderTrades(RegistryWrapper.WrapperLookup registries, Random random) {
+        List<TradeOffer> offers = new ArrayList<>();
+        for (LevelTrades levelTrades : new TreeMap<>(AdditionMain.WANDERING_TRADER_TRADE_MAP).values()) {
+            offers.addAll(getTrades(levelTrades, registries, random));
+        }
+        return offers;
+    }
+
+    private static List<TradeOffer> getTrades(@Nullable LevelTrades levelTrades, RegistryWrapper.WrapperLookup registries, Random random) {
         if (levelTrades == null || levelTrades.trades.isEmpty()) {
             return Collections.emptyList();
         }

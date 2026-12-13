@@ -98,6 +98,7 @@ File must be stored under `data/modid/villager_trades`.
 ```
 
 Professions can be namespaced to add trades to modded professions, e.g. `"mymod:blacksmith"`. Without a namespace `minecraft` is used.  
+`"wandering_trader"` adds trades to the wandering trader. 
 Instead of an array a level can be an object with `count` and `trades`. The villager then gets `count` random trades of that level instead of all of them.  
 Each trade can have an optional `components` object which gets applied to the traded item. For `buy` trades the item of the player has to match these components.
 ```json
