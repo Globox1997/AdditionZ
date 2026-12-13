@@ -4,14 +4,14 @@ import net.additionz.AdditionMain;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileDeflection;
 import net.minecraft.world.phys.Vec3;
 
 public class ShieldUtil {
 
-    public static final ProjectileDeflection PARRY = (projectile, deflector, random) -> {
+    public static final ProjectileDeflection PARRY = (projectile, deflector, random, power) -> {
         Entity owner = projectile.getOwner();
         double speed = projectile.getDeltaMovement().length();
         Vec3 direction;
@@ -21,7 +21,7 @@ public class ShieldUtil {
             direction = projectile.getDeltaMovement().scale(-1.0D).normalize();
         }
         projectile.setDeltaMovement(direction.scale(speed));
-        projectile.hurtMarked = true;
+        projectile.needsSync = true;
         if (deflector instanceof LivingEntity livingEntity) {
             playParrySound(livingEntity);
         }
@@ -45,8 +45,8 @@ public class ShieldUtil {
     }
 
     public static void parryAttacker(LivingEntity entity, LivingEntity attacker) {
-        attacker.knockback(AdditionMain.CONFIG.shield_parry_knockback, entity.getX() - attacker.getX(), entity.getZ() - attacker.getZ());
-        attacker.hurtMarked = true;
+        attacker.knockback(AdditionMain.CONFIG.shield_parry_knockback, entity.getX() - attacker.getX(), entity.getZ() - attacker.getZ(), entity.damageSources().generic(), 0.0F);
+        attacker.needsSync = true;
         playParrySound(entity);
     }
 

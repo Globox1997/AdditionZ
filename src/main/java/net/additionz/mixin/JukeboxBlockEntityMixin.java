@@ -4,6 +4,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.HolderLookup.Provider;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -27,15 +29,15 @@ public abstract class JukeboxBlockEntityMixin extends BlockEntity {
     }
 
     @Inject(method = "loadAdditional", at = @At("TAIL"))
-    private void readNbtMixin(CompoundTag nbt, HolderLookup.Provider registryLookup, CallbackInfo info) {
-        if (nbt != null && nbt.contains("EmptyRecordItem") && nbt.getBoolean("EmptyRecordItem")) {
+    private void readNbtMixin(ValueInput nbt, CallbackInfo info) {
+        if (nbt.getBooleanOr("EmptyRecordItem", false)) {
             this.item = ItemStack.EMPTY;
             this.setChanged();
         }
     }
 
     @Inject(method = "saveAdditional", at = @At("TAIL"))
-    protected void writeNbtMixin(CompoundTag nbt, HolderLookup.Provider registryLookup, CallbackInfo info) {
+    protected void writeNbtMixin(ValueOutput nbt, CallbackInfo info) {
         nbt.putBoolean("EmptyRecordItem", getTheItem().isEmpty());
     }
 

@@ -11,6 +11,7 @@ import net.additionz.AdditionMain;
 import net.additionz.access.ElytraAccess;
 import net.additionz.network.packet.ElytraPacket;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
@@ -41,8 +42,8 @@ public abstract class PlayerEntityMixin extends LivingEntity implements ElytraAc
         }
     }
 
-    @Inject(method = "hurt", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;removeEntitiesOnShoulder()V"))
-    private void damageElytraDisablingMixin(DamageSource source, float amount, CallbackInfoReturnable<Boolean> info) {
+    @Inject(method = "hurtServer", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;removeEntitiesOnShoulder()V"))
+    private void damageElytraDisablingMixin(ServerLevel level, DamageSource source, float amount, CallbackInfoReturnable<Boolean> info) {
         if (AdditionMain.CONFIG.disable_elytra_on_damage_time > 0) {
             this.disabledElytraTimer = AdditionMain.CONFIG.disable_elytra_on_damage_time;
             ServerPlayNetworking.send((ServerPlayer) (Object) this, new ElytraPacket(AdditionMain.CONFIG.disable_elytra_on_damage_time));

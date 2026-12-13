@@ -29,15 +29,15 @@ public class ShovelItemMixin {
     private void useOnBlockMixin(UseOnContext context, CallbackInfoReturnable<InteractionResult> info, Level world, BlockPos blockPos, BlockState blockState, Player playerEntity,
             BlockState blockState2, BlockState blockState3) {
         if (AdditionMain.CONFIG.path_block_under_gates && world.getBlockState(blockPos.above()).getBlock() instanceof FenceGateBlock) {
-            world.playSound(playerEntity, blockPos, SoundEvents.SHOVEL_FLATTEN, SoundSource.BLOCKS, 1.0f, 1.0f);
+            world.playSound(playerEntity, blockPos, SoundEvents.SHOVEL_FLATTEN.value(), SoundSource.BLOCKS, 1.0f, 1.0f);
             if (!world.isClientSide()) {
                 blockState3 = blockState2;
                 world.setBlock(blockPos, blockState3, Block.UPDATE_ALL | Block.UPDATE_IMMEDIATE);
                 world.gameEvent(GameEvent.BLOCK_CHANGE, blockPos, GameEvent.Context.of(playerEntity, blockState3));
                 if (playerEntity != null)
-                    context.getItemInHand().hurtAndBreak(1, playerEntity, LivingEntity.getSlotForHand(context.getHand()));
+                    context.getItemInHand().hurtAndBreak(1, playerEntity, context.getHand().asEquipmentSlot());
             }
-            info.setReturnValue(InteractionResult.sidedSuccess(world.isClientSide));
+            info.setReturnValue(InteractionResult.SUCCESS);
         }
     }
 }

@@ -7,14 +7,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import net.additionz.AdditionMain;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.PlayerRespawnLogic;
+import net.minecraft.server.level.PlayerSpawnFinder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 
-@Mixin(PlayerRespawnLogic.class)
+@Mixin(PlayerSpawnFinder.class)
 public class SpawnLocatingMixin {
 
-    @Inject(method = "getOverworldRespawnPos", at = @At("RETURN"), cancellable = true)
+    @Inject(method = "getLevelRespawnPos", at = @At("RETURN"), cancellable = true)
     private static void findOverworldSpawnMixin(ServerLevel world, int x, int z, CallbackInfoReturnable<BlockPos> info) {
         if (info.getReturnValue() != null && AdditionMain.CONFIG.spawn_not_on_leaves) {
             BlockPos spawnPos = info.getReturnValue();

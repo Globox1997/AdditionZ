@@ -24,7 +24,7 @@ public class EnchantmentHelperMixin {
                                                 List<EnchantmentInstance> list) {
         if (!(stack.getItem() instanceof ShieldItem)) {
             for (EnchantmentInstance entry : list) {
-                if (entry.enchantment.is(AdditionMain.STAMPEDE)) {
+                if (entry.enchantment().is(AdditionMain.STAMPEDE)) {
                     list.remove(entry);
                     break;
                 }

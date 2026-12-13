@@ -1,0 +1,19 @@
+{
+  "fabric:load_conditions": {
+    "condition": "additionz:config",
+    "option": "teleport_scroll"
+  },
+  "wants": {
+    "id": "minecraft:writable_book"
+  },
+  "additional_wants": {
+    "id": "minecraft:emerald",
+    "count": 24
+  },
+  "gives": {
+    "id": "additionz:teleport_scroll"
+  },
+  "max_uses": 1,
+  "xp": 1,
+  "reputation_discount": 0.0
+}

@@ -2,18 +2,19 @@ package net.additionz.misc;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 
 @Environment(EnvType.CLIENT)
 public class FletchingScreen extends AbstractContainerScreen<FletchingScreenHandler> {
 
-    public static final ResourceLocation TEXTURE = ResourceLocation.parse("additionz:textures/gui/fletching_table.png");
+    public static final Identifier TEXTURE = Identifier.parse("additionz:textures/gui/fletching_table.png");
 
     public FletchingScreen(FletchingScreenHandler handler, Inventory inventory, Component title) {
         super(handler, inventory, title);
@@ -31,25 +32,15 @@ public class FletchingScreen extends AbstractContainerScreen<FletchingScreenHand
     }
 
     @Override
-    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
-        this.renderTooltip(context, mouseX, mouseY);
-    }
-
-    @Override
-    protected void renderBg(GuiGraphics context, float delta, int mouseX, int mouseY) {
+    public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        super.extractBackground(context, mouseX, mouseY, delta);
         int i = this.leftPos;
         int j = (this.height - this.imageHeight) / 2;
-        context.blit(TEXTURE, i, j, 0, 0, this.imageWidth, this.imageHeight);
+        context.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, i, j, 0.0F, 0.0F, this.imageWidth, this.imageHeight, 256, 256);
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        return super.mouseClicked(mouseX, mouseY, button);
-    }
-
-    @Override
-    protected void slotClicked(Slot slot, int slotId, int button, ClickType actionType) {
+    protected void slotClicked(Slot slot, int slotId, int button, ContainerInput actionType) {
         super.slotClicked(slot, slotId, button, actionType);
     }
 

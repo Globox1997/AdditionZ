@@ -2,7 +2,7 @@
   "description": {
     "translate": "enchantment.additionz.stampede"
   },
-  "supported_items": "#c:shield_tools",
+  "supported_items": "#c:tools/shield",
   "weight": 5,
   "max_level": 3,
   "min_cost": {

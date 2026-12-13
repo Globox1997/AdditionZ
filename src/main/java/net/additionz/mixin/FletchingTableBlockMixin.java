@@ -42,7 +42,7 @@ public abstract class FletchingTableBlockMixin extends CraftingTableBlock {
             if (!world.isClientSide()) {
                 player.openMenu(state.getMenuProvider(world, pos));
             }
-            info.setReturnValue(InteractionResult.sidedSuccess(world.isClientSide()));
+            info.setReturnValue(InteractionResult.SUCCESS);
         }
     }
 }

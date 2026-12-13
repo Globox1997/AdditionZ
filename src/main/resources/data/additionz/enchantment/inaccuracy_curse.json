@@ -2,7 +2,7 @@
   "description": {
     "translate": "enchantment.additionz.inaccuracy_curse"
   },
-  "supported_items": "#c:ranged_weapon_tools",
+  "supported_items": "#c:tools/ranged_weapon",
   "weight": 5,
   "max_level": 3,
   "min_cost": {

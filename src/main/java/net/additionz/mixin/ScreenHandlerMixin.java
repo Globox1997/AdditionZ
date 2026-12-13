@@ -12,7 +12,7 @@ import net.additionz.util.TrinketUtil;
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
 
@@ -29,10 +29,10 @@ public class ScreenHandlerMixin {
     @Final
     public NonNullList<Slot> slots;
 
-    @Redirect(method = "clicked", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/inventory/AbstractContainerMenu;doClick(IILnet/minecraft/world/inventory/ClickType;Lnet/minecraft/world/entity/player/Player;)V"))
-    private void onSlotClickMixin(AbstractContainerMenu instance, int slotIndex, int button, ClickType actionType, Player player) {
-        if (actionType.equals(ClickType.THROW) && AdditionMain.CONFIG.trinket_slot_arrangement && slotIndex >= trinketSlotIdStart && slotIndex <= trinketSlotIdStart + trinketSlotCount) {
-            actionType = ClickType.PICKUP;
+    @Redirect(method = "clicked", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/inventory/AbstractContainerMenu;doClick(IILnet/minecraft/world/inventory/ContainerInput;Lnet/minecraft/world/entity/player/Player;)V"))
+    private void onSlotClickMixin(AbstractContainerMenu instance, int slotIndex, int button, ContainerInput actionType, Player player) {
+        if (actionType.equals(ContainerInput.THROW) && AdditionMain.CONFIG.trinket_slot_arrangement && slotIndex >= trinketSlotIdStart && slotIndex <= trinketSlotIdStart + trinketSlotCount) {
+            actionType = ContainerInput.PICKUP;
         }
         doClick(slotIndex, button, actionType, player);
     }
@@ -54,6 +54,6 @@ public class ScreenHandlerMixin {
     }
 
     @Shadow
-    private void doClick(int slotIndex, int button, ClickType actionType, Player player) {
+    private void doClick(int slotIndex, int button, ContainerInput actionType, Player player) {
     }
 }

@@ -1,6 +1,7 @@
 package net.additionz.misc;
 
 import net.additionz.AdditionMain;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -13,7 +14,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.PotionItem;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.FletchingTableBlock;
+import net.minecraft.world.level.block.Blocks;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.jetbrains.annotations.Nullable;
@@ -89,12 +91,15 @@ public class FletchingScreenHandler extends AbstractContainerMenu {
     }
 
     private boolean canTakeOutput(Player player, boolean present) {
+        if (!(this.world instanceof ServerLevel)) {
+            return present;
+        }
         return this.currentRecipe != null
                 && this.currentRecipe.value().matches(new FletchingRecipeInput(this.input.getItem(2), this.input.getItem(1), this.input.getItem(0), this.input.getItem(3)), this.world);
     }
 
     private void onTakeOutput(Player player, ItemStack stack) {
-        stack.onCraftedBy(world, player, stack.getCount());
+        stack.onCraftedBy(player, stack.getCount());
 
         this.output.awardUsedRecipes(player, List.of(this.input.getItem(0), this.input.getItem(1), this.input.getItem(2), this.input.getItem(3)));
         for (int i = 0; i < 4; i++) {
@@ -110,8 +115,16 @@ public class FletchingScreenHandler extends AbstractContainerMenu {
     }
 
     private void updateResult() {
-        List<RecipeHolder<FletchingRecipe>> list = this.world.getRecipeManager().getRecipesFor(AdditionMain.FLETCHING_RECIPE,
-                new FletchingRecipeInput(this.input.getItem(2), this.input.getItem(1), this.input.getItem(0), this.input.getItem(3)), this.world);
+        if (!(this.world instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        FletchingRecipeInput fletchingRecipeInput = new FletchingRecipeInput(this.input.getItem(2), this.input.getItem(1), this.input.getItem(0), this.input.getItem(3));
+        List<RecipeHolder<FletchingRecipe>> list = new ArrayList<>();
+        for (RecipeHolder<?> recipeHolder : serverLevel.recipeAccess().getRecipes()) {
+            if (recipeHolder.value() instanceof FletchingRecipe fletchingRecipe && fletchingRecipe.matches(fletchingRecipeInput, serverLevel)) {
+                list.add(new RecipeHolder<>(recipeHolder.id(), fletchingRecipe));
+            }
+        }
 
         if (list.isEmpty()) {
             this.output.setItem(0, ItemStack.EMPTY);
@@ -127,8 +140,7 @@ public class FletchingScreenHandler extends AbstractContainerMenu {
             if (!hasAddition) {
                 this.currentRecipe = list.get(0);
             }
-            ItemStack itemStack = this.currentRecipe.value().assemble(new FletchingRecipeInput(this.input.getItem(2), this.input.getItem(1), this.input.getItem(0), this.input.getItem(3)),
-                    this.world.registryAccess());
+            ItemStack itemStack = this.currentRecipe.value().assemble(new FletchingRecipeInput(this.input.getItem(2), this.input.getItem(1), this.input.getItem(0), this.input.getItem(3)));
 
             this.output.setRecipeUsed(this.currentRecipe);
             this.output.setItem(0, itemStack);
@@ -145,7 +157,7 @@ public class FletchingScreenHandler extends AbstractContainerMenu {
     public boolean stillValid(Player player) {
         return this.context.evaluate((world, pos) -> {
 
-            if (!(this.world.getBlockState(pos).getBlock() instanceof FletchingTableBlock)) {
+            if (!(this.world.getBlockState(pos).is(Blocks.FLETCHING_TABLE))) {
                 return false;
             }
             return player.distanceToSqr((double) pos.getX() + 0.5, (double) pos.getY() + 0.5, (double) pos.getZ() + 0.5) <= 64.0;

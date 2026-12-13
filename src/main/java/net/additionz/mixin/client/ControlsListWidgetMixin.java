@@ -76,7 +76,7 @@ public abstract class ControlsListWidgetMixin extends ContainerObjectSelectionLi
         if (query.equals(CONFLICT_FILTER)) {
             return hasConflict(keyBinding);
         }
-        return I18n.get(keyBinding.getName()).toLowerCase(Locale.ROOT).contains(query) || I18n.get(keyBinding.getCategory()).toLowerCase(Locale.ROOT).contains(query)
+        return I18n.get(keyBinding.getName()).toLowerCase(Locale.ROOT).contains(query) || keyBinding.getCategory().label().getString().toLowerCase(Locale.ROOT).contains(query)
                 || keyBinding.getTranslatedKeyMessage().getString().toLowerCase(Locale.ROOT).contains(query);
     }
 }

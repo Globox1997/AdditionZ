@@ -5,10 +5,11 @@ import java.util.Optional;
 import com.llamalad7.mixinextras.sugar.Local;
 
 import net.additionz.AdditionMain;
+import net.additionz.mixin.accessor.AbstractArrowAccess;
 import net.minecraft.core.Holder;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ArrowItem;
 import net.minecraft.world.item.ItemStack;
@@ -26,12 +27,12 @@ import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 @Mixin(ProjectileWeaponItem.class)
 public class RangedWeaponItemMixin {
 
-    @Inject(method = "createProjectile", at = @At("TAIL"), locals = LocalCapture.CAPTURE_FAILSOFT)
-    private void createArrowEntityMixin(Level world, LivingEntity shooter, ItemStack weaponStack, ItemStack projectileStack, boolean critical, CallbackInfoReturnable<Projectile> info, ArrowItem arrowItem2, AbstractArrow persistentProjectileEntity) {
-        if (shooter instanceof Player playerEntity) {
+    @Inject(method = "createProjectile", at = @At("TAIL"))
+    private void createArrowEntityMixin(Level world, LivingEntity shooter, ItemStack weaponStack, ItemStack projectileStack, boolean critical, CallbackInfoReturnable<Projectile> info) {
+        if (shooter instanceof Player playerEntity && info.getReturnValue() instanceof AbstractArrow persistentProjectileEntity) {
             double bonusDamage = playerEntity.getAttributeValue(AdditionMain.GENERIC_RANGE_ATTACK_DAMAGE) - AdditionMain.GENERIC_RANGE_ATTACK_DAMAGE.value().getDefaultValue();
             if (bonusDamage != 0.0D) {
-                persistentProjectileEntity.setBaseDamage(Math.max(0.0D, persistentProjectileEntity.getBaseDamage() + bonusDamage));
+                persistentProjectileEntity.setBaseDamage(Math.max(0.0D, ((AbstractArrowAccess) persistentProjectileEntity).getBaseDamage() + bonusDamage));
             }
         }
     }

@@ -1,15 +1,17 @@
 package net.additionz.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.additionz.AdditionMain;
 import net.additionz.access.PassiveAgeAccess;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.level.Level;
@@ -19,9 +21,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -55,16 +55,16 @@ public abstract class PassiveEntityMixin extends PathfinderMob implements Passiv
     }
 
     @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
-    private void writeCustomDataToNbtMixin(CompoundTag nbt, CallbackInfo info) {
+    private void writeCustomDataToNbtMixin(ValueOutput nbt, CallbackInfo info) {
         nbt.putInt("PassiveAge", this.passiveAge);
         nbt.putBoolean("GotDamaged", this.gotDamaged);
     }
 
     @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
-    private void readCustomDataFromNbtMixin(CompoundTag nbt, CallbackInfo info) {
-        this.passiveAge = nbt.getInt("PassiveAge");
+    private void readCustomDataFromNbtMixin(ValueInput nbt, CallbackInfo info) {
+        this.passiveAge = nbt.getIntOr("PassiveAge", 0);
         this.entityData.set(IMMATURE, this.passiveAge < 0 && this.passiveAge > -AdditionMain.CONFIG.baby_grow_time);
-        this.gotDamaged = nbt.getBoolean("GotDamaged");
+        this.gotDamaged = nbt.getBooleanOr("GotDamaged", false);
     }
 
     @Inject(method = "setBaby", at = @At("HEAD"))
@@ -78,7 +78,7 @@ public abstract class PassiveEntityMixin extends PathfinderMob implements Passiv
     }
 
     @Inject(method = "finalizeSpawn", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/AgeableMob;setAge(I)V", shift = At.Shift.AFTER))
-    private void initializeMixin(ServerLevelAccessor world, DifficultyInstance difficulty, MobSpawnType spawnReason, @Nullable SpawnGroupData entityData, CallbackInfoReturnable<SpawnGroupData> info) {
+    private void initializeMixin(ServerLevelAccessor world, DifficultyInstance difficulty, EntitySpawnReason spawnReason, @Nullable SpawnGroupData entityData, CallbackInfoReturnable<SpawnGroupData> info) {
         this.passiveAge = -AdditionMain.CONFIG.baby_grow_time * 2;
     }
 
@@ -111,7 +111,7 @@ public abstract class PassiveEntityMixin extends PathfinderMob implements Passiv
         }
     }
 
-    @ModifyConstant(method = { "setBaby", "finalizeSpawn" }, constant = @Constant(intValue = -24000))
+    @ModifyReturnValue(method = "getBabyStartAge", at = @At("RETURN"))
     private int setBabyMixin(int original) {
         return AdditionMain.CONFIG.baby_grow_time != 0 ? (-AdditionMain.CONFIG.baby_grow_time) : original;
     }

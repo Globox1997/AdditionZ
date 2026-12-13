@@ -10,12 +10,13 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -32,14 +33,14 @@ public class AdditionServerPacket {
     private static final Map<UUID, Long> EMPTY_TO_CHESTS_TIMES = new HashMap<>();
 
     public static void init() {
-        PayloadTypeRegistry.playC2S().register(StampedePacket.PACKET_ID, StampedePacket.PACKET_CODEC);
-        PayloadTypeRegistry.playC2S().register(ExperiencePacket.PACKET_ID, ExperiencePacket.PACKET_CODEC);
-        PayloadTypeRegistry.playC2S().register(ChunkLoaderPacket.PACKET_ID, ChunkLoaderPacket.PACKET_CODEC);
-        PayloadTypeRegistry.playC2S().register(EmptyToChestsPacket.PACKET_ID, EmptyToChestsPacket.PACKET_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(StampedePacket.PACKET_ID, StampedePacket.PACKET_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(ExperiencePacket.PACKET_ID, ExperiencePacket.PACKET_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(ChunkLoaderPacket.PACKET_ID, ChunkLoaderPacket.PACKET_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(EmptyToChestsPacket.PACKET_ID, EmptyToChestsPacket.PACKET_CODEC);
 
-        PayloadTypeRegistry.playS2C().register(TotemPacket.PACKET_ID, TotemPacket.PACKET_CODEC);
-        PayloadTypeRegistry.playS2C().register(ElytraPacket.PACKET_ID, ElytraPacket.PACKET_CODEC);
-        PayloadTypeRegistry.playS2C().register(ChunkLoaderBlockPacket.PACKET_ID, ChunkLoaderBlockPacket.PACKET_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(TotemPacket.PACKET_ID, TotemPacket.PACKET_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(ElytraPacket.PACKET_ID, ElytraPacket.PACKET_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(ChunkLoaderBlockPacket.PACKET_ID, ChunkLoaderBlockPacket.PACKET_CODEC);
 
         ServerPlayNetworking.registerGlobalReceiver(StampedePacket.PACKET_ID, (payload, context) -> {
             int entityId = payload.entityId();
@@ -55,7 +56,7 @@ public class AdditionServerPacket {
                     return;
                 }
                 if (!(player.level().getEntity(entityId) instanceof LivingEntity livingEntity) || livingEntity == player || !livingEntity.isAlive()
-                        || !player.canInteractWithEntity(livingEntity, 2.0D)) {
+                        || !player.isWithinEntityInteractionRange(livingEntity, 2.0D)) {
                     return;
                 }
                 long time = player.level().getGameTime();
@@ -65,9 +66,11 @@ public class AdditionServerPacket {
                 }
                 STAMPEDE_TIMES.put(player.getUUID(), time);
 
-                if (livingEntity.hurt(player.damageSources().playerAttack(player), (float) enchantmentLevel * 2.0F)) {
+                DamageSource damageSource = player.damageSources().playerAttack(player);
+                float damage = (float) enchantmentLevel * 2.0F;
+                if (livingEntity.hurtServer(player.level(), damageSource, damage)) {
                     livingEntity.knockback((float) enchantmentLevel * 0.5f, Mth.sin(player.getYRot() * ((float) Math.PI / 180)),
-                            -Mth.cos(player.getYRot() * ((float) Math.PI / 180)));
+                            -Mth.cos(player.getYRot() * ((float) Math.PI / 180)), damageSource, damage);
                     if (!player.isCreative()) {
                         shieldStack.hurtAndBreak(1, player, offhand ? EquipmentSlot.OFFHAND : EquipmentSlot.MAINHAND);
                     }
@@ -102,7 +105,7 @@ public class AdditionServerPacket {
                 if (chunkLoaderEntity == null || chunkLoaderEntity.isRemoved() || !chunkLoaderEntity.getBlockPos().equals(pos) || !chunkLoaderEntity.canAccess(player)) {
                     return;
                 }
-                ServerLevel serverWorld = player.serverLevel();
+                ServerLevel serverWorld = player.level();
                 ChunkPos chunkPos = ChunkLoaderEntity.getChunkLoaderChunkPos(pos, chunkId);
 
                 if (enableChunkLoading) {
@@ -165,7 +168,7 @@ public class AdditionServerPacket {
         });
     }
 
-    private static int getEnchantmentLevel(ItemStack stack, ResourceLocation enchantmentId) {
+    private static int getEnchantmentLevel(ItemStack stack, Identifier enchantmentId) {
         Optional<Holder<Enchantment>> optional = stack.getEnchantments().keySet().stream().filter(entry -> entry.is(enchantmentId)).findFirst();
         return optional.map(entry -> EnchantmentHelper.getItemEnchantmentLevel(entry, stack)).orElse(0);
     }

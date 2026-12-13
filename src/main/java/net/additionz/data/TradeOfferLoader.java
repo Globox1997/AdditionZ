@@ -8,16 +8,16 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
 import net.additionz.AdditionMain;
 import net.additionz.access.TradeOfferAccess;
-import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
-import net.minecraft.Util;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+import net.minecraft.util.Util;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentPatch;
-import net.minecraft.core.component.DataComponentPredicate;
+import net.minecraft.core.component.DataComponentExactPredicate;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -29,14 +29,9 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.*;
 
-public class TradeOfferLoader implements SimpleSynchronousResourceReloadListener {
+public class TradeOfferLoader implements ResourceManagerReloadListener {
 
     private static final String WANDERING_TRADER = "wandering_trader";
-
-    @Override
-    public ResourceLocation getFabricId() {
-        return AdditionMain.identifierOf("trade_offer_loader");
-    }
 
     @Override
     public void onResourceManagerReload(ResourceManager resourceManager) {
@@ -136,8 +131,8 @@ public class TradeOfferLoader implements SimpleSynchronousResourceReloadListener
                 return;
             }
 
-            ResourceLocation itemIdentifier = ResourceLocation.tryParse(itemId);
-            Item item = itemIdentifier != null ? BuiltInRegistries.ITEM.get(itemIdentifier) : Items.AIR;
+            Identifier itemIdentifier = Identifier.tryParse(itemId);
+            Item item = itemIdentifier != null ? BuiltInRegistries.ITEM.getValue(itemIdentifier) : Items.AIR;
             if (item == Items.AIR) {
                 AdditionMain.LOGGER.warn("{} – unknown item '{}' for {}/{}, skipping.", fileId, itemId, professionKey, level);
                 return;
@@ -185,7 +180,7 @@ public class TradeOfferLoader implements SimpleSynchronousResourceReloadListener
     }
 
     private static Optional<VillagerProfession> resolveProfession(String name) {
-        ResourceLocation identifier = ResourceLocation.tryParse(name);
+        Identifier identifier = Identifier.tryParse(name);
         if (identifier == null) {
             return Optional.empty();
         }
@@ -252,7 +247,7 @@ public class TradeOfferLoader implements SimpleSynchronousResourceReloadListener
             MerchantOffer tradeOffer;
             if (type.equals("buy")) {
                 ItemCost playerInput = componentChanges.isEmpty() ? new ItemCost(item, count)
-                        : new ItemCost(item.builtInRegistryHolder(), count, DataComponentPredicate.allOf(componentChanges.split().added()));
+                        : new ItemCost(item.builtInRegistryHolder(), count, DataComponentExactPredicate.allOf(componentChanges.split().added()));
                 ItemStack emeraldOut = new ItemStack(Items.EMERALD, price);
                 tradeOffer = new MerchantOffer(playerInput, emeraldOut, maxUses, experience, priceMultiplier);
             } else {

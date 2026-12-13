@@ -22,7 +22,7 @@ public class ChestHelper {
 
     public static List<Container> getEmptyToChestsInventories(ServerPlayer player) {
         int range = Mth.clamp(AdditionMain.CONFIG.emptyToChestsRange, 0, 32);
-        ServerLevel world = player.serverLevel();
+        ServerLevel world = player.level();
         BlockPos playerPos = player.blockPosition();
         List<BlockEntity> blockEntities = new ArrayList<>();
 

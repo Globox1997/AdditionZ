@@ -1,6 +1,5 @@
 package net.additionz.mixin;
 
-import java.util.function.Supplier;
 
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
@@ -18,7 +17,6 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
@@ -39,13 +37,13 @@ public abstract class ServerWorldMixin extends Level implements WorldAccess {
     private BlockPos lastSpawnedBlockPos = null;
 
     public ServerWorldMixin(WritableLevelData properties, ResourceKey<Level> registryRef, RegistryAccess registryManager, Holder<DimensionType> dimensionEntry,
-            Supplier<ProfilerFiller> profiler, boolean isClient, boolean debugWorld, long biomeAccess, int maxChainedNeighborUpdates) {
-        super(properties, registryRef, registryManager, dimensionEntry, profiler, isClient, debugWorld, biomeAccess, maxChainedNeighborUpdates);
+            boolean isClient, boolean debugWorld, long biomeAccess, int maxChainedNeighborUpdates) {
+        super(properties, registryRef, registryManager, dimensionEntry, isClient, debugWorld, biomeAccess, maxChainedNeighborUpdates);
     }
 
     @Inject(method = "tickPrecipitation", at = @At(value = "INVOKE_ASSIGN", target = "Lnet/minecraft/world/level/biome/Biome;shouldSnow(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z"), locals = LocalCapture.CAPTURE_FAILSOFT)
     private void tickIceAndSnowMixin(BlockPos pos, CallbackInfo info, BlockPos blockPos, BlockPos blockPos2, Biome biome, int i) {
-        if (AdditionMain.CONFIG.snow_under_trees && !biome.warmEnoughToRain(blockPos)) {
+        if (AdditionMain.CONFIG.snow_under_trees && !biome.warmEnoughToRain(blockPos, this.getSeaLevel())) {
             BlockPos underLeavesBlockPos = this.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, blockPos);
             if (this.random.nextInt(3) == 0 && biome.shouldSnow(this, underLeavesBlockPos)) {
                 this.setBlockAndUpdate(underLeavesBlockPos, Blocks.SNOW.defaultBlockState());

@@ -6,7 +6,6 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 
 import net.additionz.AdditionMain;
 import net.minecraft.core.BlockPos;
@@ -14,13 +13,13 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.monster.Enderman;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-@Mixin(EnderMan.class)
+@Mixin(Enderman.class)
 public abstract class EndermanEntityMixin extends Monster {
 
     @Nullable
@@ -31,22 +30,23 @@ public abstract class EndermanEntityMixin extends Monster {
         super(entityType, world);
     }
 
-    @Inject(method = "teleport(DDD)Z", at = @At("TAIL"), locals = LocalCapture.CAPTURE_FAILSOFT)
-    private void teleportToMixin(double x, double y, double z, CallbackInfoReturnable<Boolean> info, BlockPos.MutableBlockPos mutable, BlockState blockState) {
+    @Inject(method = "teleport(DDD)Z", at = @At("TAIL"))
+    private void teleportToMixin(double x, double y, double z, CallbackInfoReturnable<Boolean> info) {
 
         if (info.getReturnValue() && oldPos != null && AdditionMain.CONFIG.enderman_particles) {
-            Vec3 newPos = new Vec3(mutable.getX(), mutable.getY(), mutable.getZ());
+            BlockPos landingPos = this.blockPosition();
+            Vec3 newPos = new Vec3(landingPos.getX(), landingPos.getY(), landingPos.getZ());
 
             for (int i = 0; i < (int) oldPos.distanceTo(newPos) * 10; i++) {
 
                 double delta = 0.0D + (double) i / ((int) oldPos.distanceTo(newPos) * 28);
                 Vec3 vec3d = oldPos.lerp(newPos, delta);
 
-                // System.out.println(MathHelper.clamp(vec3d.distanceTo(newPos) / oldPos.distanceTo(newPos) * world.random.nextGaussian(), -1.0D, 1.0D));
+                // System.out.println(MathHelper.clamp(vec3d.distanceTo(newPos) / oldPos.distanceTo(newPos) * world.getRandom().nextGaussian(), -1.0D, 1.0D));
 
                 double maxDistance = Math.pow(vec3d.distanceTo(newPos) / oldPos.distanceTo(newPos), 5);// MathHelper.square(vec3d.distanceTo(newPos) / oldPos.distanceTo(newPos));
                 // System.out
-                // .println(MathHelper.clamp(maxDistance * world.random.nextGaussian() * this.getHeight() / 2.0D, -maxDistance * this.getHeight() / 2.0D, maxDistance * this.getHeight() / 2.0D));
+                // .println(MathHelper.clamp(maxDistance * world.getRandom().nextGaussian() * this.getHeight() / 2.0D, -maxDistance * this.getHeight() / 2.0D, maxDistance * this.getHeight() / 2.0D));
                 double particleX = vec3d.x + Mth.clamp(maxDistance * this.level().getRandom().nextGaussian() * this.getBbWidth() / 2.0D, -maxDistance * this.getBbWidth() / 2.0D,
                         maxDistance * this.getBbWidth() / 2.0D);
                 double particleY = vec3d.y + Mth.clamp(maxDistance * this.level().getRandom().nextGaussian() * this.getBbHeight() / 2.0D, -maxDistance * this.getBbHeight() / 2.2D,

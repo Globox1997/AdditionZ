@@ -10,7 +10,7 @@ import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.widget.WidgetHolder;
 import net.additionz.misc.FletchingRecipe;
 import net.additionz.misc.FletchingScreen;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 public class FletchingEmiRecipe implements EmiRecipe {
     // private final Identifier id;
@@ -30,7 +30,7 @@ public class FletchingEmiRecipe implements EmiRecipe {
     }
 
     @Override
-    public ResourceLocation getId() {
+    public Identifier getId() {
         return null;
     }
 

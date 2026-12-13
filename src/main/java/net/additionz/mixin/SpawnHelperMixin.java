@@ -14,7 +14,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.NaturalSpawner;
@@ -50,14 +50,14 @@ public class SpawnHelperMixin {
             StructureManager structureAccessor, ChunkGenerator chunkGenerator, int i, BlockState blockState, BlockPos.MutableBlockPos mutable, int j, int k, int l, int m, int n,
             MobSpawnSettings.SpawnerData spawnEntry, SpawnGroupData entityData, int o, int p, int q) {
         if (group.isPersistent() && AdditionMain.CONFIG.passive_entity_group_spawn ) {
-            if (((WorldAccess) world).getLastSpawnEntityType() == null || !((WorldAccess) world).getLastSpawnEntityType().equals(spawnEntry.type)) {
+            if (((WorldAccess) world).getLastSpawnEntityType() == null || !((WorldAccess) world).getLastSpawnEntityType().equals(spawnEntry.type())) {
                 ((WorldAccess) world).setLastSpawnBlockPos(null);
-                ((WorldAccess) world).setLastSpawnEntityType(spawnEntry.type);
-            } else if (p < spawnEntry.minCount && q == o - 1 && ((WorldAccess) world).getLastSpawnBlockPos() != null) {
-                Mob mobEntity2 = SpawnHelperMixin.getMobForSpawn(world, spawnEntry.type);
+                ((WorldAccess) world).setLastSpawnEntityType(spawnEntry.type());
+            } else if (p < spawnEntry.count().minInclusive() && q == o - 1 && ((WorldAccess) world).getLastSpawnBlockPos() != null) {
+                Mob mobEntity2 = SpawnHelperMixin.getMobForSpawn(world, spawnEntry.type());
                 if (mobEntity2 != null && !AdditionMain.CONFIG.passive_entity_group_spawn_exclude.contains(mobEntity2.getType().toString().replace("entity.", "").replace(".", ":")) ) {
-                    mobEntity2.moveTo(((WorldAccess) world).getLastSpawnBlockPos(), world.getRandom().nextFloat() * 360.0F, 0.0F);
-                    mobEntity2.finalizeSpawn(world, world.getCurrentDifficultyAt(mobEntity2.blockPosition()), MobSpawnType.NATURAL, entityData);
+                    mobEntity2.snapTo(((WorldAccess) world).getLastSpawnBlockPos(), world.getRandom().nextFloat() * 360.0F, 0.0F);
+                    mobEntity2.finalizeSpawn(world, world.getCurrentDifficultyAt(mobEntity2.blockPosition()), EntitySpawnReason.NATURAL, entityData);
                     world.addFreshEntityWithPassengers(mobEntity2);
                 }
             }

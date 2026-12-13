@@ -1,26 +1,22 @@
 package net.additionz.mixin;
 
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import net.additionz.AdditionMain;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.monster.AbstractSkeleton;
-import net.minecraft.world.entity.monster.Stray;
-import net.minecraft.world.level.Level;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.skeleton.Stray;
 
-@Mixin(Stray.class)
-public abstract class StrayEntityMixin extends AbstractSkeleton {
+@Mixin(Mob.class)
+public abstract class StrayEntityMixin {
 
-    public StrayEntityMixin(EntityType<? extends AbstractSkeleton> entityType, Level world) {
-        super(entityType, world);
-    }
-
-    @Override
-    protected boolean isSunBurnTick() {
-        if (!AdditionMain.CONFIG.strays_affected_by_daylight && this.level().getBiome(this.blockPosition()).value().getBaseTemperature() <= 0.4f) {
-            return false;
+    @Inject(method = "isSunBurnTick", at = @At("HEAD"), cancellable = true)
+    private void isSunBurnTickMixin(CallbackInfoReturnable<Boolean> info) {
+        if ((Object) this instanceof Stray stray && !AdditionMain.CONFIG.strays_affected_by_daylight && stray.level().getBiome(stray.blockPosition()).value().getBaseTemperature() <= 0.4f) {
+            info.setReturnValue(false);
         }
-        return super.isSunBurnTick();
     }
 
 }

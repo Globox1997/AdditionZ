@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "additionz:wandering_trader/teleport_scroll",
+      "required": false
+    },
+    {
+      "id": "additionz:wandering_trader/teleport_potion",
+      "required": false
+    }
+  ]
+}

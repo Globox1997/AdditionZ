@@ -1,17 +1,19 @@
 package net.additionz.block.screen;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 
 import net.additionz.AdditionMain;
 import net.additionz.network.packet.ChunkLoaderPacket;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.util.ARGB;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerListener;
@@ -20,7 +22,7 @@ import net.minecraft.world.item.ItemStack;
 @Environment(EnvType.CLIENT)
 public class ChunkLoaderScreen extends AbstractContainerScreen<ChunkLoaderScreenHandler> implements ContainerListener {
 
-    private static final ResourceLocation TEXTURE = ResourceLocation.parse("additionz:textures/gui/chunk_loader.png");
+    private static final Identifier TEXTURE = Identifier.parse("additionz:textures/gui/chunk_loader.png");
     private final ChunkLoaderScreen.ChunkButton[] chunkButtons = new ChunkLoaderScreen.ChunkButton[9];
 
     public ChunkLoaderScreen(ChunkLoaderScreenHandler handler, Inventory inventory, Component title) {
@@ -98,28 +100,23 @@ public class ChunkLoaderScreen extends AbstractContainerScreen<ChunkLoaderScreen
     }
 
     @Override
-    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void extractContents(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        super.extractContents(context, mouseX, mouseY, delta);
         if (this.menu.getChunkLoaderEntity().getBurnTime() > 0) {
             float remainingBurn = (float) this.menu.getChunkLoaderEntity().getBurnTime() / (float) AdditionMain.CONFIG.chunk_loader_fuel_time;
-            context.blit(TEXTURE, this.leftPos + 118, this.topPos + 9 + 20 - (int) (remainingBurn * 20.0f), 176, 20 - (int) (remainingBurn * 20.0f), 12, (int) (remainingBurn * 20.0f));
+            context.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, this.leftPos + 118, this.topPos + 9 + 20 - (int) (remainingBurn * 20.0f), 176.0F, 20 - (int) (remainingBurn * 20.0f), 12,
+                    (int) (remainingBurn * 20.0f), 256, 256);
         }
-
-        this.renderTooltip(context, mouseX, mouseY);
     }
 
     @Override
-    protected void renderBg(GuiGraphics context, float delta, int mouseX, int mouseY) {
-        context.blit(TEXTURE, this.leftPos, this.topPos, 0, 0, this.imageWidth, this.imageHeight);
+    public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        super.extractBackground(context, mouseX, mouseY, delta);
+        context.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, this.leftPos, this.topPos, 0.0F, 0.0F, this.imageWidth, this.imageHeight, 256, 256);
     }
 
     @Override
-    protected void renderLabels(GuiGraphics context, int mouseX, int mouseY) {
-    }
-
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        return super.mouseClicked(mouseX, mouseY, button);
+    protected void extractLabels(GuiGraphicsExtractor context, int mouseX, int mouseY) {
     }
 
     @Override
@@ -141,22 +138,17 @@ public class ChunkLoaderScreen extends AbstractContainerScreen<ChunkLoaderScreen
         }
 
         @Override
-        protected void renderWidget(GuiGraphics context, int mouseX, int mouseY, float delta) {
-            RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, this.alpha);
+        protected void extractContents(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
             int i = this.getTextureY();
-            RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
-            RenderSystem.enableDepthTest();
-            context.blit(TEXTURE, this.getX(), this.getY(), i * 18, 166, this.width, this.height);
-            RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
+            context.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, this.getX(), this.getY(), i * 18.0F, 166.0F, this.width, this.height, 256, 256, ARGB.white(this.alpha));
         }
 
         @Override
-        public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
             if (!this.canActivate || this.loadedByOtherChunkLoader) {
                 return false;
             }
-            return super.mouseClicked(mouseX, mouseY, button);
+            return super.mouseClicked(event, doubleClick);
         }
 
         private int getTextureY() {

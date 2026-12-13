@@ -13,10 +13,9 @@ import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 import net.additionz.AdditionMain;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtOps;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -93,18 +92,16 @@ public abstract class BeaconBlockEntityMixin extends BlockEntity {
     }
 
     @Inject(method = "loadAdditional", at = @At("TAIL"))
-    private void readNbtMixin(CompoundTag nbt, HolderLookup.Provider registryLookup, CallbackInfo info) {
-        if (nbt.contains("PatternsComponent")) {
-            BannerPatternLayers.CODEC.parse(registryLookup.createSerializationContext(NbtOps.INSTANCE), nbt.get("PatternsComponent")).result().ifPresent(patterns -> {
-                setPattersComponent(patterns);
-            });
-        }
+    private void readNbtMixin(ValueInput nbt, CallbackInfo info) {
+        nbt.read("PatternsComponent", BannerPatternLayers.CODEC).ifPresent(patterns -> {
+            setPattersComponent(patterns);
+        });
     }
 
     @Inject(method = "saveAdditional", at = @At("TAIL"))
-    protected void writeNbt(CompoundTag nbt, HolderLookup.Provider registryLookup, CallbackInfo info) {
+    protected void writeNbt(ValueOutput nbt, CallbackInfo info) {
         if (getPatternsComponent() != null) {
-            nbt.put("PatternsComponent", BannerPatternLayers.CODEC.encodeStart(registryLookup.createSerializationContext(NbtOps.INSTANCE), getPatternsComponent()).result().orElse(null));
+            nbt.store("PatternsComponent", BannerPatternLayers.CODEC, getPatternsComponent());
         }
     }
 

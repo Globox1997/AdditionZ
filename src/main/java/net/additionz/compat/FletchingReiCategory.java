@@ -9,9 +9,11 @@ import me.shedaniel.rei.api.client.gui.widgets.Widget;
 import me.shedaniel.rei.api.client.gui.widgets.Widgets;
 import me.shedaniel.rei.api.client.registry.display.DisplayCategory;
 import me.shedaniel.rei.api.common.category.CategoryIdentifier;
-import me.shedaniel.rei.api.common.util.EntryStacks;
+import me.shedaniel.rei.api.common.entry.EntryStack;
+import me.shedaniel.rei.api.common.entry.type.VanillaEntryTypes;
 import net.additionz.misc.FletchingScreen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import java.util.List;
 
@@ -29,7 +31,7 @@ public class FletchingReiCategory implements DisplayCategory<FletchingReiDisplay
 
     @Override
     public Renderer getIcon() {
-        return EntryStacks.of(Blocks.FLETCHING_TABLE);
+        return EntryStack.of(VanillaEntryTypes.ITEM, new ItemStack(Blocks.FLETCHING_TABLE));
     }
 
     @Override

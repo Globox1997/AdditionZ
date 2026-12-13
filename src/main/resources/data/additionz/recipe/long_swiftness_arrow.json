@@ -1,14 +1,8 @@
 {
     "type": "minecraft:fletching",
-    "top": {
-        "item": "minecraft:flint"
-    },
-    "middle": {
-        "item": "minecraft:stick"
-    },
-    "bottom": {
-        "item": "minecraft:feather"
-    },
+    "top": "minecraft:flint",
+    "middle": "minecraft:stick",
+    "bottom": "minecraft:feather",
     "addition": {
         "id": "minecraft:potion",
         "components": {

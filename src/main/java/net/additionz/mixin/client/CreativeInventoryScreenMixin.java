@@ -7,12 +7,12 @@ import net.additionz.AdditionMain;
 import net.additionz.util.TrinketUtil;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
-import net.minecraft.client.gui.screens.inventory.EffectRenderingInventoryScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.CreativeModeTab;
 import org.jetbrains.annotations.Nullable;
@@ -25,7 +25,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Environment(EnvType.CLIENT)
 @Mixin(value = CreativeModeInventoryScreen.class, priority = 1001)
-public abstract class CreativeInventoryScreenMixin extends EffectRenderingInventoryScreen<CreativeModeInventoryScreen.ItemPickerMenu> implements TrinketScreen {
+public abstract class CreativeInventoryScreenMixin extends AbstractRecipeBookScreen<CreativeModeInventoryScreen.ItemPickerMenu> implements TrinketScreen {
 
     @Shadow
     private static CreativeModeTab selectedTab;
@@ -34,14 +34,14 @@ public abstract class CreativeInventoryScreenMixin extends EffectRenderingInvent
         super(screenHandler, playerInventory, text);
     }
 
-    @Inject(method = "renderBg", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;blit(Lnet/minecraft/resources/ResourceLocation;IIIIII)V", shift = At.Shift.AFTER, ordinal = 0))
-    protected void drawBackgroundMixin(GuiGraphics context, float delta, int mouseX, int mouseY, CallbackInfo info) {
+    @Inject(method = "renderBg", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blit(Lnet/minecraft/resources/Identifier;IIIIII)V", shift = At.Shift.AFTER, ordinal = 0))
+    protected void drawBackgroundMixin(GuiGraphicsExtractor context, float delta, int mouseX, int mouseY, CallbackInfo info) {
         TrinketUtil.renderTrinketSlotsBackground(context, this.minecraft, this.leftPos, this.topPos, selectedTab.getType() == CreativeModeTab.Type.INVENTORY, 6);
     }
 
     @ModifyVariable(method = "slotClicked", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen;isCreativeSlot(Lnet/minecraft/world/inventory/Slot;)Z"), ordinal = 0)
-    private int onMouseClickMixin(int original, @Nullable Slot slot, int slotId, int button, ClickType actionType) {
-        if (AdditionMain.CONFIG.trinket_slot_arrangement && slot instanceof CreativeTrinketSlot && (actionType.equals(ClickType.PICKUP) || actionType.equals(ClickType.THROW))
+    private int onMouseClickMixin(int original, @Nullable Slot slot, int slotId, int button, ContainerInput actionType) {
+        if (AdditionMain.CONFIG.trinket_slot_arrangement && slot instanceof CreativeTrinketSlot && (actionType.equals(ContainerInput.PICKUP) || actionType.equals(ContainerInput.THROW))
                 && original == -999) {
             return 0;
         }
@@ -49,9 +49,9 @@ public abstract class CreativeInventoryScreenMixin extends EffectRenderingInvent
     }
 
     @ModifyVariable(method = "slotClicked", at = @At("HEAD"), ordinal = 0)
-    private ClickType onMouseClickMixin(ClickType original, @Nullable Slot slot, int slotId, int button, ClickType actionType) {
-        if (AdditionMain.CONFIG.trinket_slot_arrangement && slot instanceof CreativeTrinketSlot && actionType.equals(ClickType.THROW) && slotId == -999) {
-            return ClickType.PICKUP;
+    private ContainerInput onMouseClickMixin(ContainerInput original, @Nullable Slot slot, int slotId, int button, ContainerInput actionType) {
+        if (AdditionMain.CONFIG.trinket_slot_arrangement && slot instanceof CreativeTrinketSlot && actionType.equals(ContainerInput.THROW) && slotId == -999) {
+            return ContainerInput.PICKUP;
         }
         return original;
     }

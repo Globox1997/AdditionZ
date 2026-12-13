@@ -1,5 +1,5 @@
 plugins {
-	id 'fabric-loom' version '1.14-SNAPSHOT'
+	id 'net.fabricmc.fabric-loom' version '1.20.2'
 	id 'maven-publish'
 }
 
@@ -11,57 +11,60 @@ base {
 }
 
 repositories {
-    maven { url "https://maven.shedaniel.me/" }
-    maven { url "https://maven.terraformersmc.com/" }
-	maven { url "https://maven2.bai.lol" }
-	maven { url "https://api.modrinth.com/maven" }
-	maven { url "https://maven.ladysnake.org/releases" }
+	maven { url = "https://maven.shedaniel.me/" }
+	maven { url = "https://maven.terraformersmc.com/" }
+	maven { url = "https://maven4.bai.lol" }
+	maven { url = "https://api.modrinth.com/maven" }
 }
 
 dependencies {
-	// To change the versions see the gradle.properties file
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	mappings loom.officialMojangMappings()
-	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-
-	// Fabric API. This is technically optional, but you probably want it anyway.
-	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
 	// Cloth
-    modImplementation("me.shedaniel.cloth:cloth-config-fabric:${project.cloth_config_version}") {
-        exclude(group: "net.fabricmc.fabric-api")
-    }
-	// LibZ
-	modImplementation ('maven.modrinth:libz:1.1.0+1.21.1') {
+	implementation("me.shedaniel.cloth:cloth-config-fabric:${project.cloth_config_version}") {
 		exclude(group: "net.fabricmc.fabric-api")
 	}
-    // ModMenu
-    modCompileOnly modRuntimeOnly("com.terraformersmc:modmenu:${project.mod_menu_version}") {
-        exclude(group: "net.fabricmc.fabric-api")
-    }
+	// LibZ
+	implementation('maven.modrinth:libz:1.3.0+26.3') {
+		exclude(group: "net.fabricmc.fabric-api")
+	}
+	// ModMenu
+	compileOnly localRuntime("com.terraformersmc:modmenu:${project.mod_menu_version}") {
+		exclude(group: "net.fabricmc.fabric-api")
+	}
 	// Wthit
-    modCompileOnly ("mcp.mobius.waila:wthit-api:fabric-${project.wthit_version}")
+	compileOnly("mcp.mobius.waila:wthit-api:fabric-${project.wthit_version}")
 	// Jade
-    modCompileOnly ('maven.modrinth:jade:15.10.2+fabric'){
+	compileOnly('maven.modrinth:jade:26.3.5+fabric') {
 		exclude(group: "net.fabricmc.fabric-api")
 	}
 	// LevelZ
-    modCompileOnly ('maven.modrinth:levelz:2.0.6+1.21.1') {
-		exclude(group: "net.fabricmc.fabric-api")
-	}
-	// EMI
-    modCompileOnly ('maven.modrinth:emi:1.1.22+1.21.1+fabric') {
+	compileOnly('maven.modrinth:levelz:2.1.0+26.3-fabric') {
 		exclude(group: "net.fabricmc.fabric-api")
 	}
 	// REI
-    modCompileOnly "me.shedaniel:RoughlyEnoughItems-fabric:16.0.799"
-	// Trinkets
-	modCompileOnly ("dev.onyxstudios.cardinal-components-api:cardinal-components-base:7.3.0")
-	modCompileOnly ("dev.onyxstudios.cardinal-components-api:cardinal-components-entity:7.3.0")
-	modCompileOnly "dev.emi:trinkets:3.10.0"
-	// Tide
-	modCompileOnly ('maven.modrinth:tide:jSHnEpEZ') {
+	compileOnly("me.shedaniel:RoughlyEnoughItems-fabric:26.3.825") {
 		exclude(group: "net.fabricmc.fabric-api")
+	}
+}
+
+sourceSets {
+	main {
+		java {
+			exclude 'net/additionz/compat/AdditionzEmiPlugin.java'
+			exclude 'net/additionz/compat/FletchingEmiRecipe.java'
+			exclude 'net/additionz/mixin/ScreenHandlerMixin.java'
+			exclude 'net/additionz/mixin/client/CreativeInventoryScreenMixin.java'
+			exclude 'net/additionz/mixin/client/SurvivalTrinketSlotMixin.java'
+			exclude 'net/additionz/mixin/client/TrinketScreenManagerMixin.java'
+			exclude 'net/additionz/mixin/compat/TideFishingHookMixin.java'
+			exclude 'net/additionz/util/TrinketUtil.java'
+			exclude 'net/additionz/mixin/ShovelItemMixin.java'
+			exclude 'net/additionz/mixin/FletchingTableBlockMixin.java'
+			exclude 'net/additionz/mixin/client/ShieldItemMixin.java'
+		}
 	}
 }
 
@@ -74,17 +77,14 @@ processResources {
 }
 
 tasks.withType(JavaCompile).configureEach {
-	it.options.release = 21
+	it.options.release = 25
 }
 
 java {
-	// Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
-	// if it is present.
-	// If you remove this line, sources will not be generated.
 	withSourcesJar()
 
-	sourceCompatibility = JavaVersion.VERSION_21
-	targetCompatibility = JavaVersion.VERSION_21
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
 }
 
 jar {
@@ -95,7 +95,6 @@ jar {
 	}
 }
 
-// configure the maven publication
 publishing {
 	publications {
 		mavenJava(MavenPublication) {
@@ -103,11 +102,6 @@ publishing {
 		}
 	}
 
-	// See https://docs.gradle.org/current/userguide/publishing_maven.html for information on how to set up publishing.
 	repositories {
-		// Add repositories to publish to here.
-		// Notice: This block does NOT have the same function as the block in the top level.
-		// The repositories here will be used for publishing your artifact, not for
-		// retrieving dependencies.
 	}
 }

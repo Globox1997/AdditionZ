@@ -8,8 +8,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import net.additionz.AdditionMain;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.crafting.CampfireCookingRecipe;
+import net.minecraft.world.item.crafting.RecipeManager;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CampfireBlock;
@@ -23,12 +27,12 @@ public abstract class CampfireBlockEntityMixin {
     private int rainBurnTime = 0;
 
     @Inject(method = "cookTick", at = @At("TAIL"))
-    private static void litServerTickMixin(Level world, BlockPos pos, BlockState state, CampfireBlockEntity campfire, CallbackInfo info) {
+    private static void litServerTickMixin(ServerLevel world, BlockPos pos, BlockState state, CampfireBlockEntity campfire, RecipeManager.CachedCheck<SingleRecipeInput, CampfireCookingRecipe> recipeCache, CallbackInfo info) {
         if (world.getGameTime() % 20 == 0 && AdditionMain.CONFIG.campfire_rain_extinguish != 0 && world.isRaining() && world.canSeeSky(pos)) {
             ((CampfireBlockEntityMixin) (Object) campfire).rainBurnTime++;
             if (((CampfireBlockEntityMixin) (Object) campfire).rainBurnTime > AdditionMain.CONFIG.campfire_rain_extinguish
                     && world.getRandom().nextInt(AdditionMain.CONFIG.campfire_rain_extinguish) == 0) {
-                CampfireBlock.dowse(null, world, pos, state);
+                CampfireBlock.douse(null, world, pos, state);
                 world.setBlock(pos, state.setValue(CampfireBlock.LIT, false), Block.UPDATE_ALL | Block.UPDATE_IMMEDIATE);
             }
         }
@@ -42,12 +46,12 @@ public abstract class CampfireBlockEntityMixin {
     }
 
     @Inject(method = "loadAdditional", at = @At("TAIL"))
-    protected void readNbt(CompoundTag nbt, HolderLookup.Provider registryLookup, CallbackInfo info) {
-        this.rainBurnTime = nbt.getInt("RainBurnTime");
+    protected void readNbt(ValueInput nbt, CallbackInfo info) {
+        this.rainBurnTime = nbt.getIntOr("RainBurnTime", 0);
     }
 
     @Inject(method = "saveAdditional", at = @At("TAIL"))
-    protected void writeNbtMixin(CompoundTag nbt, HolderLookup.Provider registryLookup, CallbackInfo info) {
+    protected void writeNbtMixin(ValueOutput nbt, CallbackInfo info) {
         nbt.putInt("RainBurnTime", this.rainBurnTime);
     }
 }

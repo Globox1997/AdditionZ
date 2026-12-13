@@ -3,7 +3,7 @@ package net.additionz.util;
 import net.additionz.AdditionMain;
 import net.minecraft.core.Holder;
 import net.minecraft.world.item.*;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -15,8 +15,10 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.item.ArmorItem;
-import net.minecraft.world.item.ArmorMaterials;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.item.equipment.Equippable;
+import net.minecraft.world.item.equipment.ArmorMaterials;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -28,6 +30,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.BiConsumer;
 
 public class ChainmailUtil {
@@ -35,7 +38,7 @@ public class ChainmailUtil {
     public static final List<List<Item>> LINING_EXAMPLES = List.of(List.of(Items.IRON_HELMET, Items.CHAINMAIL_HELMET), List.of(Items.IRON_CHESTPLATE, Items.CHAINMAIL_CHESTPLATE),
             List.of(Items.IRON_LEGGINGS, Items.CHAINMAIL_LEGGINGS), List.of(Items.IRON_BOOTS, Items.CHAINMAIL_BOOTS));
 
-    private static final Map<EquipmentSlot, ResourceLocation> LINING_MODIFIER_IDS = new EnumMap<>(EquipmentSlot.class);
+    private static final Map<EquipmentSlot, Identifier> LINING_MODIFIER_IDS = new EnumMap<>(EquipmentSlot.class);
 
     static {
         for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
@@ -44,13 +47,15 @@ public class ChainmailUtil {
     }
 
     public static boolean isChainmail(ItemStack stack) {
-        return stack.getItem() instanceof ArmorItem armorItem && ArmorMaterials.CHAIN.equals(armorItem.getMaterial());
+        Equippable equippable = stack.get(DataComponents.EQUIPPABLE);
+        return equippable != null && equippable.assetId().equals(Optional.of(ArmorMaterials.CHAINMAIL.assetId()));
     }
 
     @Nullable
     public static EquipmentSlot getArmorSlot(ItemStack stack) {
-        if (stack.getItem() instanceof ArmorItem armorItem && LINING_MODIFIER_IDS.containsKey(armorItem.getEquipmentSlot())) {
-            return armorItem.getEquipmentSlot();
+        Equippable equippable = stack.get(DataComponents.EQUIPPABLE);
+        if (equippable != null && LINING_MODIFIER_IDS.containsKey(equippable.slot())) {
+            return equippable.slot();
         }
         return null;
     }
@@ -74,8 +79,9 @@ public class ChainmailUtil {
             return;
         }
         ItemStack lining = armor.get(AdditionMain.CHAINMAIL_LINING);
-        if (lining != null && lining.getItem() instanceof ArmorItem liningItem) {
-            double liningArmor = liningItem.getDefense() * AdditionMain.CONFIG.chainmail_lining_armor_share;
+        if (lining != null && getArmorSlot(lining) == slot) {
+            double liningArmor = lining.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY).compute(Attributes.ARMOR, 0.0D, slot)
+                    * AdditionMain.CONFIG.chainmail_lining_armor_share;
             if (liningArmor > 0.0D) {
                 consumer.accept(Attributes.ARMOR, new AttributeModifier(LINING_MODIFIER_IDS.get(slot), liningArmor, AttributeModifier.Operation.ADD_VALUE));
             }
@@ -156,7 +162,7 @@ public class ChainmailUtil {
             }
             ItemStack armor = repairableArmor.get(player.getRandom().nextInt(repairableArmor.size()));
             ItemStack lining = armor.get(AdditionMain.CHAINMAIL_LINING).copy();
-            int repairPoints = EnchantmentHelper.modifyDurabilityToRepairFromXp(player.serverLevel(), armor, amount);
+            int repairPoints = EnchantmentHelper.modifyDurabilityToRepairFromXp(player.level(), armor, amount);
             int repaired = Math.min(repairPoints, lining.getDamageValue());
             if (repaired <= 0) {
                 return amount;

@@ -7,15 +7,16 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import net.additionz.AdditionMain;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityEvent;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.monster.Evoker;
-import net.minecraft.world.entity.monster.SpellcasterIllager;
+import net.minecraft.world.entity.monster.illager.Evoker;
+import net.minecraft.world.entity.monster.illager.SpellcasterIllager;
 import net.minecraft.world.level.Level;
 
 @Mixin(Evoker.class)
@@ -28,13 +29,15 @@ public abstract class EvokerEntityMixin extends SpellcasterIllager {
         super(entityType, world);
     }
 
-    @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
-    private void readCustomDataFromNbtMixin(CompoundTag nbt, CallbackInfo info) {
-        this.usedTotem = nbt.getBoolean("UsedTotem");
+    @Override
+    protected void readAdditionalSaveData(ValueInput nbt) {
+        super.readAdditionalSaveData(nbt);
+        this.usedTotem = nbt.getBooleanOr("UsedTotem", false);
     }
 
-    @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
-    private void writeCustomDataToNbtMixin(CompoundTag nbt, CallbackInfo info) {
+    @Override
+    protected void addAdditionalSaveData(ValueOutput nbt) {
+        super.addAdditionalSaveData(nbt);
         nbt.putBoolean("UsedTotem", this.usedTotem);
     }
 
@@ -56,7 +59,7 @@ public abstract class EvokerEntityMixin extends SpellcasterIllager {
             this.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 900, 1));
             this.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 100, 1));
             this.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 800, 0));
-            this.level().broadcastEntityEvent(this, EntityEvent.TALISMAN_ACTIVATE);
+            this.level().broadcastEntityEvent(this, EntityEvent.PROTECTED_FROM_DEATH);
             return true;
         } else
             return false;

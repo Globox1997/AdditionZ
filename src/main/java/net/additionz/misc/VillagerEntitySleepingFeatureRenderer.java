@@ -1,36 +1,34 @@
 package net.additionz.misc;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+
 import net.additionz.util.VillagerModelUtil;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.model.VillagerModel;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.model.npc.VillagerModel;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.entity.state.VillagerRenderState;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.Pose;
 
 @Environment(EnvType.CLIENT)
-public class VillagerEntitySleepingFeatureRenderer extends RenderLayer<Villager, VillagerModel<Villager>> {
+public class VillagerEntitySleepingFeatureRenderer extends RenderLayer<VillagerRenderState, VillagerModel> {
 
-    private static final RenderType EYE_LAYER = RenderType.entityCutoutNoCull(ResourceLocation.fromNamespaceAndPath("additionz", "textures/entity/sleeping_villager_eyes.png"));
+    private static final RenderType EYE_LAYER = RenderTypes.entityCutout(Identifier.fromNamespaceAndPath("additionz", "textures/entity/sleeping_villager_eyes.png"));
 
-    public VillagerEntitySleepingFeatureRenderer(RenderLayerParent<Villager, VillagerModel<Villager>> featureRendererContext) {
+    public VillagerEntitySleepingFeatureRenderer(RenderLayerParent<VillagerRenderState, VillagerModel> featureRendererContext) {
         super(featureRendererContext);
     }
 
     @Override
-    public void render(PoseStack matrixStack, MultiBufferSource vertexConsumerProvider, int i, Villager villagerEntity, float f, float g, float h, float j, float k, float l) {
-        if (villagerEntity.isSleeping() && !VillagerModelUtil.hasCustomModel()) {
-            VertexConsumer vertexConsumer = vertexConsumerProvider.getBuffer(EYE_LAYER);
-            RenderSystem.enableBlend();
-            this.getParentModel().renderToBuffer(matrixStack, vertexConsumer, i, OverlayTexture.NO_OVERLAY, 15728640);
-            RenderSystem.disableBlend();
+    public void submit(PoseStack matrixStack, SubmitNodeCollector submitNodeCollector, int light, VillagerRenderState state, float yRot, float xRot) {
+        if (state.hasPose(Pose.SLEEPING) && !state.isBaby && !VillagerModelUtil.hasCustomModel()) {
+            submitNodeCollector.order(1).submitModel(this.getParentModel(), state, matrixStack, EYE_LAYER, light, OverlayTexture.NO_OVERLAY, state.outlineColor);
         }
     }
 

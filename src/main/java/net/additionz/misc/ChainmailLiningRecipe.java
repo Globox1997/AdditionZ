@@ -5,7 +5,10 @@ import java.util.List;
 
 import net.additionz.AdditionMain;
 import net.additionz.util.ChainmailUtil;
-import net.minecraft.core.HolderLookup;
+import com.mojang.serialization.MapCodec;
+
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
@@ -16,8 +19,21 @@ import net.minecraft.world.level.Level;
 
 public class ChainmailLiningRecipe extends CustomRecipe {
 
+    public static final MapCodec<ChainmailLiningRecipe> MAP_CODEC = CraftingBookCategory.CODEC.optionalFieldOf("category", CraftingBookCategory.MISC).xmap(ChainmailLiningRecipe::new,
+            ChainmailLiningRecipe::category);
+    public static final StreamCodec<RegistryFriendlyByteBuf, ChainmailLiningRecipe> STREAM_CODEC = StreamCodec.composite(CraftingBookCategory.STREAM_CODEC,
+            ChainmailLiningRecipe::category, ChainmailLiningRecipe::new);
+    public static final RecipeSerializer<ChainmailLiningRecipe> SERIALIZER = new RecipeSerializer<>(MAP_CODEC, STREAM_CODEC);
+
+    private final CraftingBookCategory category;
+
     public ChainmailLiningRecipe(CraftingBookCategory category) {
-        super(category);
+        this.category = category;
+    }
+
+    @Override
+    public CraftingBookCategory category() {
+        return this.category;
     }
 
     @Override
@@ -26,7 +42,7 @@ public class ChainmailLiningRecipe extends CustomRecipe {
     }
 
     @Override
-    public ItemStack assemble(CraftingInput input, HolderLookup.Provider lookup) {
+    public ItemStack assemble(CraftingInput input) {
         return this.getResult(input);
     }
 
@@ -69,12 +85,7 @@ public class ChainmailLiningRecipe extends CustomRecipe {
     }
 
     @Override
-    public boolean canCraftInDimensions(int width, int height) {
-        return width * height >= 1;
-    }
-
-    @Override
-    public RecipeSerializer<?> getSerializer() {
+    public RecipeSerializer<ChainmailLiningRecipe> getSerializer() {
         return AdditionMain.CHAINMAIL_LINING_SERIALIZER;
     }
 }

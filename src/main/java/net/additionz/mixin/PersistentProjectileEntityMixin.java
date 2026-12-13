@@ -4,11 +4,12 @@ import net.additionz.AdditionMain;
 import net.additionz.access.StuckArrowAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
@@ -32,7 +33,10 @@ import java.util.Optional;
 public abstract class PersistentProjectileEntityMixin {
 
     @Shadow
-    protected boolean inGround;
+    protected abstract boolean isInGround();
+
+    @Shadow
+    protected abstract void setInGround(boolean inGround);
     @Shadow
     private int life;
 
@@ -71,15 +75,15 @@ public abstract class PersistentProjectileEntityMixin {
     }
 
     @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
-    private void writeCustomDataToNbtMixin(CompoundTag nbt, CallbackInfo info) {
+    private void writeCustomDataToNbtMixin(ValueOutput nbt, CallbackInfo info) {
         nbt.putInt("BlockPierceLevel", this.blockPierceLevel);
         nbt.putInt("PiercedBlockCount", this.piercedBlockPosList.size());
     }
 
     @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
-    private void readCustomDataFromNbtMixin(CompoundTag nbt, CallbackInfo info) {
-        this.blockPierceLevel = nbt.getInt("BlockPierceLevel");
-        int piercedBlockCount = nbt.getInt("PiercedBlockCount");
+    private void readCustomDataFromNbtMixin(ValueInput nbt, CallbackInfo info) {
+        this.blockPierceLevel = nbt.getIntOr("BlockPierceLevel", 0);
+        int piercedBlockCount = nbt.getIntOr("PiercedBlockCount", 0);
         this.piercedBlockPosList = new ArrayList<BlockPos>();
         for (int i = 0; i < piercedBlockCount; i++) {
             this.piercedBlockPosList.add(new BlockPos(0, i, 0));
@@ -94,7 +98,7 @@ public abstract class PersistentProjectileEntityMixin {
             info.cancel();
     }
 
-    @Inject(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/projectile/AbstractArrow;isInWaterOrRain()Z"))
+    @Inject(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/projectile/arrow/AbstractArrow;isInWaterOrRain()Z"))
     private void tickMixin(CallbackInfo info) {
         if (!((AbstractArrow) (Object) this).level().isClientSide() && this.isPearcing) {
             Vec3 vec3d = ((AbstractArrow) (Object) this).getDeltaMovement();
@@ -118,8 +122,8 @@ public abstract class PersistentProjectileEntityMixin {
 
             if (this.piercedBlockPosList.size() >= this.blockPierceLevel + 1) {
                 this.isPearcing = false;
-            } else if (this.inGround)
-                this.inGround = false;
+            } else if (this.isInGround())
+                this.setInGround(false);
         }
 
     }

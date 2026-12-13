@@ -49,7 +49,7 @@ public class LadderUtil {
                 player.awardStat(Stats.ITEM_USED.get(Items.LADDER));
                 stack.consume(1, player);
             }
-            return InteractionResult.sidedSuccess(world.isClientSide());
+            return InteractionResult.SUCCESS;
         });
     }
 }

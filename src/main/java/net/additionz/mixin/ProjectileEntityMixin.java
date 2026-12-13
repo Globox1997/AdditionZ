@@ -19,13 +19,9 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 @Mixin(Projectile.class)
 public class ProjectileEntityMixin {
 
-    @Shadow
-    @Nullable
-    private Entity cachedOwner;
-
     @ModifyArg(method = "shootFromRotation(Lnet/minecraft/world/entity/Entity;FFFFF)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/projectile/Projectile;shoot(DDDFF)V", ordinal = 0), index = 4)
     private float setVelocityMixin(float original) {
-        if (AdditionMain.CONFIG.inaccuracy_curse_enchantment && cachedOwner != null && cachedOwner instanceof LivingEntity livingEntity) {
+        if (AdditionMain.CONFIG.inaccuracy_curse_enchantment && ((Projectile) (Object) this).getOwner() instanceof LivingEntity livingEntity) {
             Optional<Holder<Enchantment>> optional = livingEntity.getUseItem().getEnchantments().keySet().stream()
                     .filter(entry -> entry.is(AdditionMain.INACCURACY_CURSE)).findFirst();
             if (optional.isPresent() && !optional.isEmpty()) {

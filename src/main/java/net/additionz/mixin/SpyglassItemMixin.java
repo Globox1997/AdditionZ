@@ -41,9 +41,9 @@ public abstract class SpyglassItemMixin extends Item {
                     for (int i = -1; i < 2; i++) {
                         for (int u = -1; u < 2; u++) {
                             BlockPos otherPos = pos.above(k).north(i).east(u);
-                            if (world.getBlockState(otherPos).is(AdditionMain.EAGLE_EYED_ORES) && world.random.nextFloat() < 0.1F) {
+                            if (world.getBlockState(otherPos).is(AdditionMain.EAGLE_EYED_ORES) && world.getRandom().nextFloat() < 0.1F) {
                                 for (Direction direction : Direction.values()) {
-                                    ParticleUtils.spawnParticlesOnBlockFace(world, otherPos, ParticleTypes.END_ROD, UniformInt.of(0, 2), direction, () -> getRandomVelocity(world.random), 0.55D);
+                                    ParticleUtils.spawnParticlesOnBlockFace(world, otherPos, ParticleTypes.END_ROD, UniformInt.of(0, 2), direction, () -> getRandomVelocity(world.getRandom()), 0.55D);
                                 }
                             }
                         }

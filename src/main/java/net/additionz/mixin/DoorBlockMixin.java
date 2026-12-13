@@ -8,6 +8,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import net.additionz.AdditionMain;
+import org.jetbrains.annotations.Nullable;
+import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionResult;
@@ -30,7 +32,7 @@ public class DoorBlockMixin {
     }
 
     @Inject(method = "neighborChanged", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Z", shift = At.Shift.AFTER))
-    private void neighborUpdateMixin(BlockState state, Level world, BlockPos pos, Block sourceBlock, BlockPos sourcePos, boolean notify, CallbackInfo info) {
+    private void neighborUpdateMixin(BlockState state, Level world, BlockPos pos, Block sourceBlock, @Nullable Orientation orientation, boolean movedByPiston, CallbackInfo info) {
         updatePartnerDoor(world, pos, world.getBlockState(pos));
     }
 

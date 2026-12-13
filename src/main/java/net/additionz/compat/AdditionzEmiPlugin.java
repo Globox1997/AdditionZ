@@ -11,7 +11,7 @@ import net.additionz.misc.FletchingRecipe;
 import net.additionz.misc.FletchingScreen;
 import net.additionz.util.ChainmailUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -22,7 +22,7 @@ import java.util.List;
 public class AdditionzEmiPlugin implements EmiPlugin {
 
     public static final EmiStack FLETCHING_TABLE = EmiStack.of(Items.FLETCHING_TABLE);
-    public static final EmiRecipeCategory FLETCHING_CATEGORY = new EmiRecipeCategory(ResourceLocation.fromNamespaceAndPath("additionz", "fletching"), FLETCHING_TABLE,
+    public static final EmiRecipeCategory FLETCHING_CATEGORY = new EmiRecipeCategory(Identifier.fromNamespaceAndPath("additionz", "fletching"), FLETCHING_TABLE,
             new EmiTexture(FletchingScreen.TEXTURE, 13, 166, 16, 16));
 
     @Override

@@ -11,11 +11,10 @@ import net.additionz.util.ChainmailUtil;
 import net.additionz.util.ShieldUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
@@ -35,7 +34,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
@@ -54,6 +53,7 @@ import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityMixin extends Entity implements AttackTimeAccess, StuckArrowAccess {
@@ -67,21 +67,21 @@ public abstract class LivingEntityMixin extends Entity implements AttackTimeAcce
     private int lastHurtByMobTimestamp;
 
     @Unique
-    private static final ResourceLocation PATH_BOOST_ID = AdditionMain.identifierOf("path_speed");
+    private static final Identifier PATH_BOOST_ID = Identifier.fromNamespaceAndPath("additionz", "path_speed");
 
     public LivingEntityMixin(EntityType<?> type, Level world) {
         super(type, world);
     }
 
-    @Inject(method = "hurt", at = @At("HEAD"), cancellable = true)
-    private void damageBlockProjectileMixin(DamageSource source, float amount, CallbackInfoReturnable<Boolean> info) {
-        if (!this.level().isClientSide() && source.is(DamageTypeTags.IS_PROJECTILE) && !this.isInvulnerableTo(source) && ((LivingEntity) (Object) this).isAlive()
+    @Inject(method = "hurtServer", at = @At("HEAD"), cancellable = true)
+    private void damageBlockProjectileMixin(ServerLevel level, DamageSource source, float amount, CallbackInfoReturnable<Boolean> info) {
+        if (!this.level().isClientSide() && source.is(DamageTypeTags.IS_PROJECTILE) && !((LivingEntity) (Object) this).isInvulnerableTo(level, source) && ((LivingEntity) (Object) this).isAlive()
                 && ChainmailUtil.tryBlockProjectile((LivingEntity) (Object) this)) {
             info.setReturnValue(false);
         }
     }
 
-    @ModifyVariable(method = "hurt", at = @At("HEAD"), argsOnly = true)
+    @ModifyVariable(method = "hurtServer", at = @At("HEAD"), argsOnly = true)
     private float damageReduceProjectileMixin(float amount, @Local(argsOnly = true) DamageSource source) {
         if (!this.level().isClientSide() && source.is(DamageTypeTags.IS_PROJECTILE)) {
             return amount * ChainmailUtil.getProjectileDamageMultiplier((LivingEntity) (Object) this);
@@ -89,24 +89,24 @@ public abstract class LivingEntityMixin extends Entity implements AttackTimeAcce
         return amount;
     }
 
-    @Inject(method = "hurt", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;hurtCurrentlyUsedShield(F)V"))
-    private void damageMixin(DamageSource source, float amount, CallbackInfoReturnable<Boolean> info) {
+    @Inject(method = "applyItemBlocking", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;blockUsingItem(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/damagesource/DamageSource;FZ)V"))
+    private void damageMixin(ServerLevel level, DamageSource source, float amount, CallbackInfoReturnable<Float> info) {
         if (!source.is(DamageTypeTags.IS_PROJECTILE) && source.getDirectEntity() instanceof LivingEntity attacker && source.getSourcePosition() != null
                 && ShieldUtil.isParrying((LivingEntity) (Object) this, source.getSourcePosition())) {
             ShieldUtil.parryAttacker((LivingEntity) (Object) this, attacker);
             return;
         }
         if (!source.is(DamageTypeTags.IS_PROJECTILE) && amount > 1.0f && source.getDirectEntity() != null && source.getDirectEntity() instanceof LivingEntity
-                && !((LivingEntity) source.getDirectEntity()).canDisableShield() && AdditionMain.CONFIG.shield_blocking_cooldown != 0) {
+                && !(((LivingEntity) source.getDirectEntity()).getSecondsToDisableBlocking() > 0.0F) && AdditionMain.CONFIG.shield_blocking_cooldown != 0) {
             if ((Object) this instanceof Player) {
-                ((Player) (Object) this).getCooldowns().addCooldown(this.getUseItem().getItem(), AdditionMain.CONFIG.shield_blocking_cooldown);
+                ((Player) (Object) this).getCooldowns().addCooldown(this.getUseItem(), AdditionMain.CONFIG.shield_blocking_cooldown);
             }
             this.stopUsingItem();
         }
     }
 
-    @Inject(method = "hurt", at = @At(value = "FIELD", target = "Lnet/minecraft/world/entity/LivingEntity;noActionTime:I", ordinal = 0), cancellable = true)
-    private void damageSpikeMixin(DamageSource source, float amount, CallbackInfoReturnable<Boolean> info) {
+    @Inject(method = "hurtServer", at = @At(value = "FIELD", target = "Lnet/minecraft/world/entity/LivingEntity;noActionTime:I", ordinal = 0), cancellable = true)
+    private void damageSpikeMixin(ServerLevel level, DamageSource source, float amount, CallbackInfoReturnable<Boolean> info) {
         if (AdditionMain.CONFIG.chainmail_spike_protection && (source.equals(this.damageSources().cactus()) || source.equals(this.damageSources().sweetBerryBush()))
                 && ChainmailUtil.wearsChainmail((LivingEntity) (Object) this)) {
             info.setReturnValue(false);
@@ -139,9 +139,9 @@ public abstract class LivingEntityMixin extends Entity implements AttackTimeAcce
         }
     }
 
-    @Inject(method = "dropFromLootTable", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/storage/loot/LootTable;getRandomItems(Lnet/minecraft/world/level/storage/loot/LootParams;JLjava/util/function/Consumer;)V"), cancellable = true, locals = LocalCapture.CAPTURE_FAILSOFT)
-    protected void dropLootMixin(DamageSource source, boolean causedByPlayer, CallbackInfo info, ResourceKey<LootTable> registryKey, LootTable lootTable, LootParams.Builder builder,
-                                 LootParams lootContextParameterSet) {
+    @Inject(method = "dropFromLootTable(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;ZLnet/minecraft/resources/ResourceKey;Ljava/util/function/Consumer;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/storage/loot/LootTable;getRandomItems(Lnet/minecraft/world/level/storage/loot/LootParams;JLjava/util/function/Consumer;)V"), cancellable = true)
+    protected void dropLootMixin(ServerLevel level, DamageSource source, boolean causedByPlayer, ResourceKey<LootTable> registryKey, Consumer<ItemStack> itemStackConsumer, CallbackInfo info,
+                                 @Local LootTable lootTable, @Local LootParams lootContextParameterSet) {
         if (this instanceof PassiveAgeAccess passiveAgeAccess && (passiveAgeAccess.isImmature() || ((Object) this instanceof AgeableMob passiveEntity && passiveEntity.isBaby()))) {
             ObjectArrayList<ItemStack> objectArrayList = lootTable.getRandomItems(lootContextParameterSet);
 
@@ -149,7 +149,7 @@ public abstract class LivingEntityMixin extends Entity implements AttackTimeAcce
 
             if (causedByPlayer && source.getDirectEntity() != null && source.getDirectEntity() instanceof LivingEntity livingEntity) {
                 Optional<Holder<Enchantment>> optional = livingEntity.getMainHandItem().getEnchantments().keySet().stream()
-                        .filter(entry -> entry.is(Enchantments.LOOTING.location())).findFirst();
+                        .filter(entry -> entry.is(Enchantments.LOOTING.identifier())).findFirst();
                 if (optional.isPresent()) {
                     lootingChance += 0.15F * EnchantmentHelper.getItemEnchantmentLevel(optional.get(), livingEntity.getMainHandItem());
                 }
@@ -164,7 +164,7 @@ public abstract class LivingEntityMixin extends Entity implements AttackTimeAcce
                 }
                 itemStack.setCount(itemStack.getCount() / 2);
 
-                this.spawnAtLocation(itemStack);
+                itemStackConsumer.accept(itemStack);
             }
             info.cancel();
         }
@@ -188,12 +188,11 @@ public abstract class LivingEntityMixin extends Entity implements AttackTimeAcce
 
     }
 
-    @ModifyVariable(method = "updateFallFlying", at = @At(value = "INVOKE_ASSIGN", target = "Lnet/minecraft/world/entity/LivingEntity;getSharedFlag(I)Z"), ordinal = 0)
-    private boolean tickFallFlyingMixin(boolean original) {
+    @Inject(method = "canGlide", at = @At("HEAD"), cancellable = true)
+    private void canGlideMixin(CallbackInfoReturnable<Boolean> info) {
         if (AdditionMain.CONFIG.disable_elytra_underwater && this.isUnderWater()) {
-            return false;
+            info.setReturnValue(false);
         }
-        return original;
     }
 
     @Override
@@ -205,38 +204,31 @@ public abstract class LivingEntityMixin extends Entity implements AttackTimeAcce
     }
 
     @Override
-    public boolean startRiding(Entity entity) {
-        if (AdditionMain.CONFIG.start_riding_fall_damage) {
+    public boolean startRiding(Entity entity, boolean force, boolean sendEventAndTriggers) {
+        if (AdditionMain.CONFIG.start_riding_fall_damage && !force && sendEventAndTriggers) {
             this.causeFallDamage(this.fallDistance, 1.0f, this.damageSources().fall());
         }
-        return super.startRiding(entity);
+        return super.startRiding(entity, force, sendEventAndTriggers);
     }
 
     @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
-    private void writeCustomDataToNbtMixin(CompoundTag nbt, CallbackInfo info) {
+    private void writeCustomDataToNbtMixin(ValueOutput nbt, CallbackInfo info) {
         if (!this.stuckArrowStacks.isEmpty()) {
-            ListTag nbtList = new ListTag();
-            for (ItemStack stack : this.stuckArrowStacks) {
-                nbtList.add(stack.save(this.registryAccess()));
-            }
-            nbt.put("StuckArrowStacks", nbtList);
+            nbt.store("StuckArrowStacks", ItemStack.CODEC.listOf(), this.stuckArrowStacks);
         }
     }
 
     @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
-    private void readCustomDataFromNbtMixin(CompoundTag nbt, CallbackInfo info) {
+    private void readCustomDataFromNbtMixin(ValueInput nbt, CallbackInfo info) {
         this.stuckArrowStacks.clear();
-        ListTag nbtList = nbt.getList("StuckArrowStacks", Tag.TAG_COMPOUND);
-        for (int i = 0; i < nbtList.size(); i++) {
-            ItemStack.parse(this.registryAccess(), nbtList.get(i)).ifPresent(this.stuckArrowStacks::add);
-        }
+        nbt.read("StuckArrowStacks", ItemStack.CODEC.listOf()).ifPresent(this.stuckArrowStacks::addAll);
     }
 
     @Inject(method = "dropAllDeathLoot", at = @At("TAIL"))
     private void dropMixin(ServerLevel world, DamageSource damageSource, CallbackInfo info) {
-        if (world.getGameRules().getBoolean(GameRules.RULE_DOMOBLOOT)) {
+        if (world.getGameRules().get(GameRules.MOB_DROPS)) {
             for (ItemStack stack : this.stuckArrowStacks) {
-                this.spawnAtLocation(stack);
+                this.spawnAtLocation(world, stack);
             }
         }
         this.stuckArrowStacks.clear();

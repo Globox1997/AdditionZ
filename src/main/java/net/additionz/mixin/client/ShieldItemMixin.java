@@ -51,7 +51,7 @@ public abstract class ShieldItemMixin extends Item {
                             Vec3 rotationVec3d = playerEntity.getLookAngle().multiply(1.0D, 0.1D, 1.0D).normalize();
                             rotationVec3d = rotationVec3d.multiply(1.0D + (double) enchantmentLevel * 0.5D, 1.0D, 1.0D + (double) enchantmentLevel * 0.5D);
                             playerEntity.push(rotationVec3d.x, Math.abs(rotationVec3d.y) + (double) enchantmentLevel * 0.1D, rotationVec3d.z);
-                            playerEntity.getCooldowns().addCooldown(stack.getItem(), 120);
+                            playerEntity.getCooldowns().addCooldown(stack, 120);
                             stampedeCooldown = 120;
                         }
                     }
@@ -71,7 +71,7 @@ public abstract class ShieldItemMixin extends Item {
                                     stampedeCooldown = 109;
                                 }
                             }
-                        world.playLocalSound(entity.getX(), entity.getY(), entity.getZ(), SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 1.0f, 1.0f, true);
+                        world.playLocalSound(entity.getX(), entity.getY(), entity.getZ(), SoundEvents.SHIELD_BLOCK.value(), SoundSource.PLAYERS, 1.0f, 1.0f, true);
                     }
                 }
                 stampedeCooldown--;

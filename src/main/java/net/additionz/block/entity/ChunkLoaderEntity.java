@@ -4,8 +4,9 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
 import net.additionz.AdditionMain;
 import net.additionz.block.screen.ChunkLoaderScreenHandler;
 import net.additionz.network.packet.ChunkLoaderBlockPacket;
-import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
+import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.HolderLookup.Provider;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
@@ -21,11 +22,12 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.ForcedChunksSavedData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -34,7 +36,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-public class ChunkLoaderEntity extends BlockEntity implements Container, ExtendedScreenHandlerFactory<ChunkLoaderBlockPacket> {
+public class ChunkLoaderEntity extends BlockEntity implements Container, ExtendedMenuProvider<ChunkLoaderBlockPacket> {
 
     private UUID owner = null;
     private NonNullList<ItemStack> inventory = NonNullList.withSize(6, ItemStack.EMPTY);
@@ -126,28 +128,26 @@ public class ChunkLoaderEntity extends BlockEntity implements Container, Extende
     }
 
     @Override
-    public void loadAdditional(CompoundTag nbt, Provider registryLookup) {
-        super.loadAdditional(nbt, registryLookup);
-        if (nbt.contains("Owner")) {
-            this.owner = nbt.getUUID("Owner");
-        }
+    public void loadAdditional(ValueInput nbt) {
+        super.loadAdditional(nbt);
+        this.owner = nbt.read("Owner", UUIDUtil.CODEC).orElse(null);
         this.inventory = NonNullList.withSize(this.getContainerSize(), ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(nbt, this.inventory, registryLookup);
-        this.active = nbt.getBoolean("Active");
-        this.burnTime = nbt.getInt("BurnTime");
-        this.chunkList = Arrays.stream(nbt.getIntArray("ChunkList")).boxed().collect(Collectors.toCollection(ArrayList::new));
+        ContainerHelper.loadAllItems(nbt, this.inventory);
+        this.active = nbt.getBooleanOr("Active", false);
+        this.burnTime = nbt.getIntOr("BurnTime", 0);
+        this.chunkList = Arrays.stream(nbt.getIntArray("ChunkList").orElse(new int[0])).boxed().collect(Collectors.toCollection(ArrayList::new));
     }
 
     @Override
-    public void saveAdditional(CompoundTag nbt, Provider registryLookup) {
-        super.saveAdditional(nbt, registryLookup);
+    public void saveAdditional(ValueOutput nbt) {
+        super.saveAdditional(nbt);
         if (this.owner != null) {
-            nbt.putUUID("Owner", this.owner);
+            nbt.store("Owner", UUIDUtil.CODEC, this.owner);
         }
-        ContainerHelper.saveAllItems(nbt, this.inventory, registryLookup);
+        ContainerHelper.saveAllItems(nbt, this.inventory);
         nbt.putBoolean("Active", this.active);
         nbt.putInt("BurnTime", this.burnTime);
-        nbt.putIntArray("ChunkList", this.chunkList);
+        nbt.putIntArray("ChunkList", this.chunkList.stream().mapToInt(Integer::intValue).toArray());
     }
 
     @Override
@@ -260,7 +260,7 @@ public class ChunkLoaderEntity extends BlockEntity implements Container, Extende
         List<Integer> existingForcedChunkIds = new ArrayList<Integer>();
         for (int i = 0; i < 9; i++) {
             ChunkPos chunkPos = getChunkLoaderChunkPos(worldPosition, i);
-            if (isChunkForceLoaded(player.serverLevel(), chunkPos) && !isChunkLoadedByChunkLoader(this, chunkPos)) {
+            if (isChunkForceLoaded(player.level(), chunkPos) && !isChunkLoadedByChunkLoader(this, chunkPos)) {
                 existingForcedChunkIds.add(i);
             }
         }
@@ -314,15 +314,25 @@ public class ChunkLoaderEntity extends BlockEntity implements Container, Extende
         }
     }
 
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (this.level instanceof ServerLevel serverWorld && this.isActive()) {
+            for (int i = 0; i < this.getChunkList().size(); i++) {
+                updateChunkLoaderChunk(serverWorld, pos, this.getChunkList().get(i), false);
+            }
+        }
+        super.preRemoveSideEffects(pos, state);
+    }
+
     public static void updateChunkLoaderChunk(ServerLevel serverWorld, BlockPos chunkLoaderBlockPos, int chunkId, boolean enableChunkLoading) {
         ChunkPos chunkPos = getChunkLoaderChunkPos(chunkLoaderBlockPos, chunkId);
-        serverWorld.setChunkForced(chunkPos.x, chunkPos.z, enableChunkLoading);
+        serverWorld.setChunkForced(chunkPos.x(), chunkPos.z(), enableChunkLoading);
     }
 
     public static ChunkPos getChunkLoaderChunkPos(BlockPos chunkLoaderBlockPos, int chunkId) {
-        ChunkPos centerChunkpos = new ChunkPos(chunkLoaderBlockPos);
-        int x = centerChunkpos.x;
-        int z = centerChunkpos.z;
+        ChunkPos centerChunkpos = ChunkPos.containing(chunkLoaderBlockPos);
+        int x = centerChunkpos.x();
+        int z = centerChunkpos.z();
         switch (chunkId) {
         case 0:
             x -= 1;
@@ -373,8 +383,7 @@ public class ChunkLoaderEntity extends BlockEntity implements Container, Extende
 
     public static boolean isChunkForceLoaded(ServerLevel world, ChunkPos chunkPos) {
         boolean forceLoaded = false;
-        ForcedChunksSavedData forcedChunkState = world.getDataStorage().computeIfAbsent(ForcedChunksSavedData.factory(), "chunks");
-        if (forcedChunkState.getChunks().contains(chunkPos.toLong())) {
+        if (world.getForceLoadedChunks().contains(chunkPos.pack())) {
             return true;
         }
         return forceLoaded;

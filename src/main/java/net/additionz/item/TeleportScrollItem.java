@@ -1,17 +1,18 @@
 package net.additionz.item;
 
-import java.util.List;
+import java.util.Set;
+import java.util.function.Consumer;
 import java.util.Optional;
 
 import net.additionz.AdditionMain;
 import net.minecraft.ChatFormatting;
-import net.minecraft.advancements.CriteriaTriggers;
+import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -19,7 +20,8 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.item.component.TooltipDisplay;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -30,7 +32,7 @@ import net.minecraft.world.item.component.LodestoneTracker;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.portal.DimensionTransition;
+import net.minecraft.world.level.portal.TeleportTransition;
 
 public class TeleportScrollItem extends Item {
 
@@ -39,10 +41,9 @@ public class TeleportScrollItem extends Item {
     }
 
     @Override
-    public InteractionResultHolder<ItemStack> use(Level world, Player user, InteractionHand hand) {
-        ItemStack itemStack = user.getItemInHand(hand);
+    public InteractionResult use(Level world, Player user, InteractionHand hand) {
         user.startUsingItem(hand);
-        return InteractionResultHolder.consume(itemStack);
+        return InteractionResult.CONSUME;
     }
 
     @Override
@@ -64,18 +65,19 @@ public class TeleportScrollItem extends Item {
                 itemStack.consume(1, playerEntity);
                 attunedStack.set(DataComponents.LODESTONE_TRACKER, lodestoneTrackerComponent);
                 if (!playerEntity.getInventory().add(attunedStack)) {
-                    playerEntity.drop(attunedStack, false);
+                    playerEntity.drop(attunedStack, false, Prediction.SERVER_ONLY);
                 }
             }
         }
-        return InteractionResult.sidedSuccess(world.isClientSide());
+        return InteractionResult.SUCCESS;
     }
 
     @Override
-    public void releaseUsing(ItemStack stack, Level world, LivingEntity user, int remainingUseTicks) {
+    public boolean releaseUsing(ItemStack stack, Level world, LivingEntity user, int remainingUseTicks) {
         if (world.isClientSide()) {
-            Minecraft.getInstance().getSoundManager().stop(ResourceLocation.parse("minecraft:block.beacon.ambient"), null);
+            Minecraft.getInstance().getSoundManager().stop(Identifier.parse("minecraft:block.beacon.ambient"), null);
         }
+        return false;
     }
 
     @Override
@@ -90,17 +92,18 @@ public class TeleportScrollItem extends Item {
             if (!world.isClientSide() && user instanceof ServerPlayer serverPlayerEntity) {
                 Optional<GlobalPos> lodestonePos = getLodestonePos(stack);
                 if (lodestonePos.isPresent()) {
-                    ServerLevel lodestoneWorld = serverPlayerEntity.getServer().getLevel(lodestonePos.get().dimension());
+                    ServerLevel lodestoneWorld = serverPlayerEntity.level().getServer().getLevel(lodestonePos.get().dimension());
                     BlockPos blockPos = lodestonePos.get().pos();
                     if (lodestoneWorld == null || !lodestoneWorld.getBlockState(blockPos).is(Blocks.LODESTONE)) {
-                        serverPlayerEntity.displayClientMessage(Component.translatable("item.additionz.teleport_scroll.lodestone_missing"), true);
+                        serverPlayerEntity.sendOverlayMessage(Component.translatable("item.additionz.teleport_scroll.lodestone_missing"));
                         user.releaseUsingItem();
                         return;
                     }
-                    serverPlayerEntity.teleportTo(lodestoneWorld, blockPos.getX() + 0.5D, blockPos.getY() + 1.0D, blockPos.getZ() + 0.5D, user.getYRot(), user.getXRot());
+                    serverPlayerEntity.teleportTo(lodestoneWorld, blockPos.getX() + 0.5D, blockPos.getY() + 1.0D, blockPos.getZ() + 0.5D, Set.of(), user.getYRot(), user.getXRot(), true);
                 } else {
-                    DimensionTransition teleportTarget = serverPlayerEntity.findRespawnPositionAndUseSpawnBlock(true, DimensionTransition.DO_NOTHING);
-                    serverPlayerEntity.teleportTo(teleportTarget.newLevel(), teleportTarget.pos().x(), teleportTarget.pos().y(), teleportTarget.pos().z(), user.getYRot(), user.getXRot());
+                    TeleportTransition teleportTarget = serverPlayerEntity.findRespawnPositionAndUseSpawnBlock(true, TeleportTransition.DO_NOTHING);
+                    serverPlayerEntity.teleportTo(teleportTarget.newLevel(), teleportTarget.position().x(), teleportTarget.position().y(), teleportTarget.position().z(), Set.of(), user.getYRot(), user.getXRot(),
+                            true);
                 }
                 serverPlayerEntity.level().playSound(null, serverPlayerEntity.blockPosition(), SoundEvents.CHORUS_FRUIT_TELEPORT, SoundSource.PLAYERS);
             }
@@ -133,11 +136,11 @@ public class TeleportScrollItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag type) {
-        super.appendHoverText(stack, context, tooltip, type);
-        tooltip.add(Component.translatable("item.additionz.teleport_scroll.tooltip"));
-        getLodestonePos(stack).ifPresent(globalPos -> tooltip.add(Component.translatable("item.additionz.teleport_scroll.lodestone", globalPos.pos().getX(), globalPos.pos().getY(),
-                globalPos.pos().getZ(), globalPos.dimension().location().toString()).withStyle(ChatFormatting.GRAY)));
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag type) {
+        super.appendHoverText(stack, context, display, tooltip, type);
+        tooltip.accept(Component.translatable("item.additionz.teleport_scroll.tooltip"));
+        getLodestonePos(stack).ifPresent(globalPos -> tooltip.accept(Component.translatable("item.additionz.teleport_scroll.lodestone", globalPos.pos().getX(), globalPos.pos().getY(),
+                globalPos.pos().getZ(), globalPos.dimension().identifier().toString()).withStyle(ChatFormatting.GRAY)));
     }
 
     private static Optional<GlobalPos> getLodestonePos(ItemStack stack) {
