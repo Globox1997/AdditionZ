@@ -21,6 +21,9 @@ import java.util.Locale;
 public abstract class ControlsListWidgetMixin extends ElementListWidget<ControlsListWidget.Entry> implements ControlsListAccess {
 
     @Unique
+    private static final String CONFLICT_FILTER = "!conflict";
+
+    @Unique
     private final List<ControlsListWidget.Entry> allEntries = new ArrayList<>();
 
     public ControlsListWidgetMixin(MinecraftClient client, int width, int height, int y, int itemHeight) {
@@ -53,9 +56,25 @@ public abstract class ControlsListWidgetMixin extends ElementListWidget<Controls
     }
 
     @Unique
+    private static boolean hasConflict(KeyBinding keyBinding) {
+        if (keyBinding.isUnbound()) {
+            return false;
+        }
+        for (KeyBinding otherKeyBinding : MinecraftClient.getInstance().options.allKeys) {
+            if (otherKeyBinding != keyBinding && keyBinding.equals(otherKeyBinding)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Unique
     private static boolean matchesSearch(KeyBinding keyBinding, String query) {
         if (query.isEmpty()) {
             return true;
+        }
+        if (query.equals(CONFLICT_FILTER)) {
+            return hasConflict(keyBinding);
         }
         return I18n.translate(keyBinding.getTranslationKey()).toLowerCase(Locale.ROOT).contains(query) || I18n.translate(keyBinding.getCategory()).toLowerCase(Locale.ROOT).contains(query)
                 || keyBinding.getBoundKeyLocalizedText().getString().toLowerCase(Locale.ROOT).contains(query);

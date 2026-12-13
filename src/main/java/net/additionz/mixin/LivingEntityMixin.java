@@ -5,8 +5,12 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.additionz.AdditionMain;
 import net.additionz.access.AttackTimeAccess;
 import net.additionz.access.PassiveAgeAccess;
+import net.additionz.access.StuckArrowAccess;
 import net.additionz.mixin.accessor.MobEntityAccess;
 import net.additionz.util.ChainmailUtil;
+import net.additionz.util.ShieldUtil;
+import net.minecraft.entity.ProjectileDeflection;
+import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.enchantment.Enchantments;
@@ -24,6 +28,9 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.loot.LootTable;
 import net.minecraft.loot.context.LootContextParameterSet;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtList;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.DamageTypeTags;
@@ -31,6 +38,7 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.GameRules;
 import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -43,10 +51,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 @Mixin(LivingEntity.class)
-public abstract class LivingEntityMixin extends Entity implements AttackTimeAccess {
+public abstract class LivingEntityMixin extends Entity implements AttackTimeAccess, StuckArrowAccess {
+
+    @Unique
+    private static final int MAX_STUCK_ARROW_STACKS = 32;
+    @Unique
+    private final List<ItemStack> stuckArrowStacks = new ArrayList<>();
 
     @Shadow
     private int lastAttackedTime;
@@ -76,6 +91,11 @@ public abstract class LivingEntityMixin extends Entity implements AttackTimeAcce
 
     @Inject(method = "damage", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/LivingEntity;damageShield(F)V"))
     private void damageMixin(DamageSource source, float amount, CallbackInfoReturnable<Boolean> info) {
+        if (!source.isIn(DamageTypeTags.IS_PROJECTILE) && source.getSource() instanceof LivingEntity attacker && source.getPosition() != null
+                && ShieldUtil.isParrying((LivingEntity) (Object) this, source.getPosition())) {
+            ShieldUtil.parryAttacker((LivingEntity) (Object) this, attacker);
+            return;
+        }
         if (!source.isIn(DamageTypeTags.IS_PROJECTILE) && amount > 1.0f && source.getSource() != null && source.getSource() instanceof LivingEntity
                 && !((LivingEntity) source.getSource()).disablesShield() && AdditionMain.CONFIG.shield_blocking_cooldown != 0) {
             if ((Object) this instanceof PlayerEntity) {
@@ -177,11 +197,56 @@ public abstract class LivingEntityMixin extends Entity implements AttackTimeAcce
     }
 
     @Override
+    public ProjectileDeflection getProjectileDeflection(ProjectileEntity projectile) {
+        if (ShieldUtil.canParry((LivingEntity) (Object) this, projectile)) {
+            return ShieldUtil.PARRY;
+        }
+        return super.getProjectileDeflection(projectile);
+    }
+
+    @Override
     public boolean startRiding(Entity entity) {
         if (AdditionMain.CONFIG.start_riding_fall_damage) {
             this.handleFallDamage(this.fallDistance, 1.0f, this.getDamageSources().fall());
         }
         return super.startRiding(entity);
+    }
+
+    @Inject(method = "writeCustomDataToNbt", at = @At("TAIL"))
+    private void writeCustomDataToNbtMixin(NbtCompound nbt, CallbackInfo info) {
+        if (!this.stuckArrowStacks.isEmpty()) {
+            NbtList nbtList = new NbtList();
+            for (ItemStack stack : this.stuckArrowStacks) {
+                nbtList.add(stack.encode(this.getRegistryManager()));
+            }
+            nbt.put("StuckArrowStacks", nbtList);
+        }
+    }
+
+    @Inject(method = "readCustomDataFromNbt", at = @At("TAIL"))
+    private void readCustomDataFromNbtMixin(NbtCompound nbt, CallbackInfo info) {
+        this.stuckArrowStacks.clear();
+        NbtList nbtList = nbt.getList("StuckArrowStacks", NbtElement.COMPOUND_TYPE);
+        for (int i = 0; i < nbtList.size(); i++) {
+            ItemStack.fromNbt(this.getRegistryManager(), nbtList.get(i)).ifPresent(this.stuckArrowStacks::add);
+        }
+    }
+
+    @Inject(method = "drop", at = @At("TAIL"))
+    private void dropMixin(ServerWorld world, DamageSource damageSource, CallbackInfo info) {
+        if (world.getGameRules().getBoolean(GameRules.DO_MOB_LOOT)) {
+            for (ItemStack stack : this.stuckArrowStacks) {
+                this.dropStack(stack);
+            }
+        }
+        this.stuckArrowStacks.clear();
+    }
+
+    @Override
+    public void addStuckArrowStack(ItemStack stack) {
+        if (this.stuckArrowStacks.size() < MAX_STUCK_ARROW_STACKS) {
+            this.stuckArrowStacks.add(stack);
+        }
     }
 
     @Override
