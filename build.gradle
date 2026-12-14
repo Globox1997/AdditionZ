@@ -1,107 +1,116 @@
 plugins {
-	id 'net.fabricmc.fabric-loom' version '1.20.2'
-	id 'maven-publish'
+    id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
+    id 'net.neoforged.moddev' version "${moddev_version}" apply false
 }
 
-version = project.mod_version
-group = project.maven_group
+ext.parkedSources = [
+        'net/additionz/compat/AdditionzEmiPlugin.java',
+        'net/additionz/compat/FletchingEmiRecipe.java',
+        'net/additionz/mixin/ScreenHandlerMixin.java',
+        'net/additionz/mixin/client/CreativeInventoryScreenMixin.java',
+        'net/additionz/mixin/client/SurvivalTrinketSlotMixin.java',
+        'net/additionz/mixin/client/TrinketScreenManagerMixin.java',
+        'net/additionz/mixin/compat/TideFishingHookMixin.java',
+        'net/additionz/util/TrinketUtil.java',
+        'net/additionz/mixin/ShovelItemMixin.java',
+        'net/additionz/mixin/FletchingTableBlockMixin.java',
+        'net/additionz/mixin/client/ShieldItemMixin.java'
+]
 
-base {
-	archivesName = project.archives_base_name
+subprojects {
+    apply plugin: 'java-library'
+    apply plugin: 'maven-publish'
+
+    version = "${mod_version}+${minecraft_version}"
+    group = maven_group
+
+    base {
+        archivesName = "${archives_base_name}-${project.name}"
+    }
+
+    repositories {
+        exclusiveContent {
+            forRepository {
+                maven {
+                    name = 'Fabric'
+                    url = uri('https://maven.fabricmc.net/')
+                }
+            }
+            filter {
+                includeGroupAndSubgroups('net.fabricmc')
+            }
+        }
+        maven { url = 'https://maven.shedaniel.me/' }
+        maven { url = 'https://maven.terraformersmc.com/' }
+        maven { url = 'https://maven4.bai.lol' }
+        maven { url = 'https://api.modrinth.com/maven' }
+    }
+
+    java {
+        toolchain.languageVersion = JavaLanguageVersion.of(java_version)
+        withSourcesJar()
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        it.options.encoding = 'UTF-8'
+        it.options.release = Integer.parseInt(java_version)
+        it.exclude(rootProject.ext.parkedSources)
+    }
+
+    tasks.withType(Jar).configureEach {
+        def archivesBaseName = archives_base_name
+        from(rootProject.file('LICENSE')) {
+            rename { "${it}_${archivesBaseName}" }
+        }
+    }
+
+    publishing {
+        publications {
+            register('mavenJava', MavenPublication) {
+                artifactId = base.archivesName.get()
+                from components.java
+            }
+        }
+        repositories {
+        }
+    }
 }
 
-repositories {
-	maven { url = "https://maven.shedaniel.me/" }
-	maven { url = "https://maven.terraformersmc.com/" }
-	maven { url = "https://maven4.bai.lol" }
-	maven { url = "https://api.modrinth.com/maven" }
-}
+configure([project(':fabric'), project(':neoforge')]) {
+    configurations {
+        commonJava {
+            canBeResolved = true
+        }
+        commonResources {
+            canBeResolved = true
+        }
+    }
 
-dependencies {
-	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    dependencies {
+        compileOnly(project(':common')) {
+            def loaderAttribute = Attribute.of('io.github.mcgradleconventions.loader', String)
+            attributes {
+                attribute(loaderAttribute, 'common')
+            }
+        }
+        commonJava(project(path: ':common', configuration: 'commonJava'))
+        commonResources(project(path: ':common', configuration: 'commonResources'))
+    }
 
-	// Cloth
-	implementation("me.shedaniel.cloth:cloth-config-fabric:${project.cloth_config_version}") {
-		exclude(group: "net.fabricmc.fabric-api")
-	}
-	// LibZ
-	implementation('maven.modrinth:libz:1.3.0+26.3') {
-		exclude(group: "net.fabricmc.fabric-api")
-	}
-	// ModMenu
-	compileOnly localRuntime("com.terraformersmc:modmenu:${project.mod_menu_version}") {
-		exclude(group: "net.fabricmc.fabric-api")
-	}
-	// Wthit
-	compileOnly("mcp.mobius.waila:wthit-api:fabric-${project.wthit_version}")
-	// Jade
-	compileOnly('maven.modrinth:jade:26.3.5+fabric') {
-		exclude(group: "net.fabricmc.fabric-api")
-	}
-	// LevelZ
-	compileOnly('maven.modrinth:levelz:2.1.0+26.3-fabric') {
-		exclude(group: "net.fabricmc.fabric-api")
-	}
-	// REI
-	compileOnly("me.shedaniel:RoughlyEnoughItems-fabric:26.3.825") {
-		exclude(group: "net.fabricmc.fabric-api")
-	}
-}
+    tasks.named('compileJava', JavaCompile) {
+        dependsOn(configurations.commonJava)
+        source(configurations.commonJava)
+    }
 
-sourceSets {
-	main {
-		java {
-			exclude 'net/additionz/compat/AdditionzEmiPlugin.java'
-			exclude 'net/additionz/compat/FletchingEmiRecipe.java'
-			exclude 'net/additionz/mixin/ScreenHandlerMixin.java'
-			exclude 'net/additionz/mixin/client/CreativeInventoryScreenMixin.java'
-			exclude 'net/additionz/mixin/client/SurvivalTrinketSlotMixin.java'
-			exclude 'net/additionz/mixin/client/TrinketScreenManagerMixin.java'
-			exclude 'net/additionz/mixin/compat/TideFishingHookMixin.java'
-			exclude 'net/additionz/util/TrinketUtil.java'
-			exclude 'net/additionz/mixin/ShovelItemMixin.java'
-			exclude 'net/additionz/mixin/FletchingTableBlockMixin.java'
-			exclude 'net/additionz/mixin/client/ShieldItemMixin.java'
-		}
-	}
-}
+    tasks.named('processResources', ProcessResources) {
+        dependsOn(configurations.commonResources)
+        from(configurations.commonResources)
+    }
 
-processResources {
-	inputs.property "version", project.version
-
-	filesMatching("fabric.mod.json") {
-		expand "version": project.version, "fabric_version": project.fabric_version, "loader_version": project.loader_version, "minecraft_version": project.minecraft_version, "cloth_config_version": project.cloth_config_version
-	}
-}
-
-tasks.withType(JavaCompile).configureEach {
-	it.options.release = 25
-}
-
-java {
-	withSourcesJar()
-
-	sourceCompatibility = JavaVersion.VERSION_25
-	targetCompatibility = JavaVersion.VERSION_25
-}
-
-jar {
-	inputs.property "archivesName", project.base.archivesName
-
-	from("LICENSE") {
-		rename { "${it}_${inputs.properties.archivesName}"}
-	}
-}
-
-publishing {
-	publications {
-		mavenJava(MavenPublication) {
-			from components.java
-		}
-	}
-
-	repositories {
-	}
+    tasks.named('sourcesJar', Jar) {
+        dependsOn(configurations.commonJava)
+        from(configurations.commonJava)
+        dependsOn(configurations.commonResources)
+        from(configurations.commonResources)
+    }
 }

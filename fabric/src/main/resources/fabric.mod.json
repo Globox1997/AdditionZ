@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "id": "additionz",
+  "version": "${version}",
+  "name": "AdditionZ",
+  "description": "Adds a couple of additions",
+  "authors": [
+    "Globox_Z"
+  ],
+  "contact": {
+    "homepage": "https://www.curseforge.com/minecraft/mc-mods/additionz",
+    "sources": "https://github.com/Globox1997/AdditionZ",
+    "issues": "https://github.com/Globox1997/AdditionZ/issues"
+  },
+  "license": "MIT",
+  "icon": "assets/additionz/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "net.additionz.fabric.AdditionFabric"
+    ],
+    "client": [
+      "net.additionz.fabric.client.AdditionFabricClient"
+    ],
+    "modmenu": [
+      "net.additionz.config.ModMenuIntegration"
+    ],
+    "jade": [
+      "net.additionz.waila.AgeJadePlugin"
+    ],
+    "rei_client": [
+      "net.additionz.compat.AdditionzReiPlugin"
+    ],
+    "rei_common": [
+      "net.additionz.compat.AdditionzReiCommonPlugin"
+    ]
+  },
+  "mixins": [
+    "additionz.mixins.json",
+    "additionz.fabric.mixins.json"
+  ],
+  "depends": {
+    "java": ">=25",
+    "minecraft": ">=${minecraft_version}",
+    "fabric-api": ">=${fabric_version}",
+    "fabricloader": ">=${loader_version}",
+    "cloth-config2": ">=${cloth_config_version}",
+    "libz": ">=${libz_version}"
+  },
+  "custom": {
+    "waila:plugins": {
+      "id": "additionz:plugin",
+      "initializer": "net.additionz.waila.AgeWailaPlugin"
+    }
+  }
+}

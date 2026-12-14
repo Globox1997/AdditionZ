@@ -1,0 +1,5 @@
+{
+  "additionz:plugin": {
+    "initializer": "net.additionz.waila.AgeWailaPlugin"
+  }
+}
